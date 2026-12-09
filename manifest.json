@@ -4,18 +4,20 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#070e1a",
+  "background_color": "#0f172a",
   "theme_color": "#10b981",
   "icons": [
     {
-      "src": "https://theuprisingcomes-glitch.github.io/workerregister/icon-192.png",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%2310b981'/%3E%3Cpath d='M106 32L52 106h38l-4 54 54-74h-38l4-54z' fill='%23ffffff'/%3E%3C/svg%3E",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/svg+xml",
+      "purpose": "any"
     },
     {
-      "src": "https://theuprisingcomes-glitch.github.io/workerregister/icon-512.png",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%2310b981'/%3E%3Cpath d='M282 84L138 282h102l-10 146 144-198H272l10-146z' fill='%23ffffff'/%3E%3C/svg%3E",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/svg+xml",
+      "purpose": "any"
     }
   ]
 }
