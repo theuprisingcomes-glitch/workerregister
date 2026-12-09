@@ -1,0 +1,2776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Worker Attendance & Wage Register Dashboard</title>
+    <style>
+        /* =====================================================================
+           1. DESIGN TOKENS & ANIMATED DASHBOARD THEME (ZERO EXTERNAL DEPS)
+           ===================================================================== */
+        :root {
+            --bg-top: #070e1a;
+            --bg-mid: #0e1e36;
+            --bg-bottom: #082625;
+            --surface: rgba(255, 255, 255, 0.95);
+            --surface-soft: rgba(248, 250, 252, 0.94);
+            --ink-primary: #0f172a;
+            --ink-secondary: #475569;
+            --border-subtle: rgba(148, 163, 184, 0.28);
+            --accent-emerald: #10b981;
+            --accent-emerald-dark: #047857;
+            --accent-blue: #2563eb;
+            --accent-amber: #f59e0b;
+            --accent-rose: #e11d48;
+            --radius-xl: 20px;
+            --radius-lg: 14px;
+            --radius-md: 10px;
+            --shadow-card: 0 14px 32px -12px rgba(2, 6, 23, 0.28);
+            --shadow-float: 0 22px 44px -12px rgba(16, 185, 129, 0.32);
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            min-height: 100%;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", "Nirmala UI", sans-serif;
+            color: var(--ink-primary);
+            background: linear-gradient(150deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bottom) 100%);
+            background-attachment: fixed;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Ambient Animated Background Layer */
+        .ambient-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .mesh-wave {
+            position: absolute;
+            width: 160%;
+            height: 160%;
+            top: -30%;
+            left: -30%;
+            background:
+                radial-gradient(circle at 18% 22%, rgba(16, 185, 129, 0.2), transparent 36%),
+                radial-gradient(circle at 82% 20%, rgba(59, 130, 246, 0.18), transparent 38%),
+                radial-gradient(circle at 64% 80%, rgba(245, 158, 11, 0.14), transparent 40%);
+            animation: meshDrift 18s ease-in-out infinite alternate;
+        }
+
+        .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(46px);
+            opacity: 0.4;
+        }
+
+        .orb-1 {
+            width: 240px;
+            height: 240px;
+            background: #10b981;
+            top: 8%;
+            left: -50px;
+            animation: orbMoveA 12s ease-in-out infinite alternate;
+        }
+
+        .orb-2 {
+            width: 280px;
+            height: 280px;
+            background: #3b82f6;
+            bottom: 8%;
+            right: -60px;
+            animation: orbMoveB 15s ease-in-out infinite alternate;
+        }
+
+        .orb-3 {
+            width: 190px;
+            height: 190px;
+            background: #f59e0b;
+            top: 52%;
+            left: 44%;
+            opacity: 0.22;
+            animation: orbMoveC 10s ease-in-out infinite alternate;
+        }
+
+        @keyframes meshDrift {
+            0% { transform: rotate(0deg) scale(1); }
+            100% { transform: rotate(7deg) scale(1.08); }
+        }
+
+        @keyframes orbMoveA {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(36px, 24px) scale(1.12); }
+        }
+
+        @keyframes orbMoveB {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(-34px, -26px) scale(1.1); }
+        }
+
+        @keyframes orbMoveC {
+            0% { transform: translate(0, 0) scale(0.95); }
+            100% { transform: translate(22px, -20px) scale(1.15); }
+        }
+
+        @keyframes cardAppear {
+            from {
+                opacity: 0;
+                transform: translateY(14px) scale(0.985);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @keyframes fluctuatePulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+            35% { transform: scale(1.045) translateY(-2px); box-shadow: 0 0 0 11px rgba(16, 185, 129, 0); }
+            70% { transform: scale(0.985); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        @keyframes softFluctuate {
+            0%, 100% { transform: translateY(0px) scale(1); }
+            50% { transform: translateY(-3px) scale(1.015); }
+        }
+
+        @keyframes rippleExpand {
+            0% {
+                transform: translate(-50%, -50%) scale(0.15);
+                opacity: 0.65;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(3.5);
+                opacity: 0;
+            }
+        }
+
+        @keyframes modalPop {
+            from {
+                opacity: 0;
+                transform: scale(0.93) translateY(12px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        .anim-enter {
+            animation: cardAppear 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        .fluctuate-now {
+            animation: fluctuatePulse 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .kpi-live-fluctuate {
+            animation: softFluctuate 3.6s ease-in-out infinite;
+        }
+
+        .modal-pop {
+            animation: modalPop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        /* =====================================================================
+           2. ENGLISH-FIRST BILINGUAL TYPOGRAPHY (ENGLISH TOP + HINDI SUBTEXT)
+           ===================================================================== */
+        .bi-label {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: inherit;
+            line-height: 1.15;
+            text-align: inherit;
+        }
+
+        .bi-en {
+            font-weight: 800;
+            letter-spacing: -0.01em;
+        }
+
+        .bi-hi {
+            font-size: 0.72em;
+            font-weight: 500;
+            opacity: 0.78;
+            margin-top: 2px;
+        }
+
+        .bi-inline {
+            display: inline-flex;
+            align-items: baseline;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .bi-hi-inline {
+            font-size: 0.78em;
+            font-weight: 500;
+            opacity: 0.78;
+        }
+
+        /* =====================================================================
+           3. LAYOUT, BUTTONS, CARDS, LEDGER & MODALS
+           ===================================================================== */
+        .anim-btn {
+            position: relative;
+            overflow: hidden;
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            border-radius: var(--radius-lg);
+            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+            user-select: none;
+        }
+
+        .anim-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            filter: brightness(1.04);
+        }
+
+        .anim-btn:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+
+        .anim-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .click-ripple {
+            position: absolute;
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.55);
+            pointer-events: none;
+            animation: rippleExpand 0.55s ease-out forwards;
+        }
+
+        .app-shell {
+            position: relative;
+            z-index: 1;
+            max-width: 1060px;
+            margin: 0 auto;
+            padding: 14px 14px 80px;
+        }
+
+        .top-header {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            background: rgba(7, 14, 26, 0.9);
+            backdrop-filter: blur(14px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 10px 14px;
+        }
+
+        .top-header-inner {
+            max-width: 1060px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .brand-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #ffffff;
+            cursor: pointer;
+            min-width: 0;
+            flex: 1 1 260px;
+        }
+
+        .brand-logo {
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #ffffff;
+            display: grid;
+            place-items: center;
+            font-size: 20px;
+            font-weight: 900;
+            box-shadow: 0 8px 20px rgba(16, 185, 129, 0.35);
+            flex-shrink: 0;
+        }
+
+        .brand-title {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 800;
+            color: #ffffff;
+            line-height: 1.2;
+        }
+
+        .brand-sub {
+            margin: 2px 0 0;
+            font-size: 11px;
+            color: #a7f3d0;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .clock-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(16, 185, 129, 0.14);
+            color: #a7f3d0;
+            border: 1px solid rgba(16, 185, 129, 0.42);
+            padding: 6px 11px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 800;
+        }
+
+        .btn-undo-top {
+            background: rgba(245, 158, 11, 0.16);
+            color: #fde68a;
+            border: 1px solid rgba(245, 158, 11, 0.55);
+            padding: 8px 12px;
+            font-size: 12px;
+        }
+
+        .count-pill {
+            background: #f59e0b;
+            color: #0f172a;
+            font-size: 11px;
+            font-weight: 900;
+            padding: 2px 7px;
+            border-radius: 999px;
+            line-height: 1.2;
+        }
+
+        .btn-add-worker {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #ffffff;
+            padding: 9px 14px;
+            font-size: 12.5px;
+            box-shadow: 0 8px 20px rgba(16, 185, 129, 0.32);
+        }
+
+        .dash-card {
+            background: var(--surface);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-xl);
+            box-shadow: var(--shadow-card);
+            padding: 16px;
+            margin-bottom: 14px;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        @media (min-width: 720px) {
+            .kpi-grid {
+                grid-template-columns: repeat(4, 1fr);
+                gap: 12px;
+            }
+        }
+
+        .kpi-tile {
+            background: var(--surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 13px 14px;
+            box-shadow: var(--shadow-card);
+            cursor: pointer;
+            transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .kpi-tile:hover {
+            transform: translateY(-3px);
+            border-color: rgba(16, 185, 129, 0.65);
+            box-shadow: var(--shadow-float);
+        }
+
+        .kpi-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .kpi-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            font-size: 16px;
+            font-weight: 800;
+        }
+
+        .kpi-value {
+            margin: 8px 0 2px;
+            font-size: 22px;
+            font-weight: 900;
+            color: var(--ink-primary);
+            letter-spacing: -0.02em;
+        }
+
+        .pulse-strip {
+            display: flex;
+            align-items: flex-end;
+            gap: 6px;
+            height: 64px;
+            padding: 8px 10px 4px;
+            background: var(--surface-soft);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border-subtle);
+            margin-top: 10px;
+        }
+
+        .pulse-bar-wrap {
+            flex: 1;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 3px;
+            cursor: pointer;
+        }
+
+        .pulse-bar {
+            width: 100%;
+            min-height: 6px;
+            border-radius: 6px 6px 2px 2px;
+            background: linear-gradient(180deg, #10b981, #2563eb);
+            transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+        }
+
+        .pulse-bar-wrap:hover .pulse-bar {
+            filter: brightness(1.15);
+        }
+
+        .pulse-day {
+            font-size: 9.5px;
+            font-weight: 700;
+            color: var(--ink-secondary);
+        }
+
+        .search-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+
+        .search-input-wrap {
+            position: relative;
+            flex: 1;
+        }
+
+        .field-input {
+            width: 100%;
+            padding: 11px 13px;
+            border-radius: var(--radius-md);
+            border: 1.5px solid #cbd5e1;
+            background: #ffffff;
+            color: var(--ink-primary);
+            font-size: 14px;
+            font-weight: 600;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .field-input:focus {
+            border-color: var(--accent-emerald);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+        }
+
+        .clear-x-btn {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: #e2e8f0;
+            color: #0f172a;
+            border: none;
+            border-radius: 999px;
+            width: 24px;
+            height: 24px;
+            font-weight: 900;
+            cursor: pointer;
+        }
+
+        .workers-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+        }
+
+        @media (min-width: 680px) {
+            .workers-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .worker-card {
+            background: var(--surface);
+            border: 1.5px solid var(--border-subtle);
+            border-radius: var(--radius-xl);
+            padding: 14px;
+            box-shadow: var(--shadow-card);
+            cursor: pointer;
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .worker-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--accent-emerald);
+            box-shadow: var(--shadow-float);
+        }
+
+        .worker-head {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .avatar-img {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #ffffff;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+            flex-shrink: 0;
+            background: #e2e8f0;
+        }
+
+        .code-badge {
+            background: #0f172a;
+            color: #fbbf24;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 6px;
+            letter-spacing: 0.04em;
+        }
+
+        .worker-mini-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            background: var(--surface-soft);
+            border-radius: var(--radius-md);
+            padding: 8px;
+            text-align: center;
+            border: 1px solid rgba(203, 213, 225, 0.55);
+        }
+
+        .profile-banner {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #064e3b 100%);
+            color: #ffffff;
+            border-radius: var(--radius-xl);
+            padding: 16px;
+            margin-bottom: 14px;
+            box-shadow: var(--shadow-card);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+        }
+
+        .preset-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        @media (min-width: 640px) {
+            .preset-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        .preset-btn {
+            background: #ffffff;
+            color: var(--ink-primary);
+            border: 1.5px solid #cbd5e1;
+            padding: 10px 8px;
+            font-size: 12.5px;
+        }
+
+        .preset-active-P8 {
+            background: #059669;
+            color: #ffffff;
+            border-color: #059669;
+            box-shadow: 0 6px 16px rgba(5, 150, 105, 0.35);
+        }
+
+        .preset-active-P12 {
+            background: #2563eb;
+            color: #ffffff;
+            border-color: #2563eb;
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+        }
+
+        .preset-active-HALF {
+            background: #f59e0b;
+            color: #0f172a;
+            border-color: #f59e0b;
+            box-shadow: 0 6px 16px rgba(245, 158, 11, 0.35);
+        }
+
+        .preset-active-ABSENT {
+            background: #e11d48;
+            color: #ffffff;
+            border-color: #e11d48;
+            box-shadow: 0 6px 16px rgba(225, 29, 72, 0.35);
+        }
+
+        .draft-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            background: #fffbeb;
+            border: 1.5px solid #fcd34d;
+            border-radius: var(--radius-lg);
+            padding: 10px 12px;
+            margin: 12px 0;
+        }
+
+        .entry-inputs-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            background: var(--surface-soft);
+            padding: 12px;
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border-subtle);
+        }
+
+        @media (min-width: 680px) {
+            .entry-inputs-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        .wa-box {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.09), rgba(5, 150, 105, 0.16));
+            border: 1.5px solid rgba(16, 185, 129, 0.45);
+            border-radius: var(--radius-lg);
+            padding: 12px;
+            margin-top: 12px;
+        }
+
+        .wa-textarea {
+            width: 100%;
+            min-height: 112px;
+            padding: 10px 12px;
+            border-radius: var(--radius-md);
+            border: 1.5px solid #86efac;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 12.5px;
+            line-height: 1.45;
+            font-family: inherit;
+            resize: vertical;
+            outline: none;
+        }
+
+        .wa-textarea:focus {
+            border-color: #059669;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+        }
+
+        .table-wrap {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
+            vertical-align: middle;
+        }
+
+        th {
+            background: #f1f5f9;
+            color: #334155;
+            font-size: 12px;
+        }
+
+        .num-right {
+            text-align: right;
+        }
+
+        .status-chip {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 8px;
+            font-size: 11.5px;
+            font-weight: 800;
+        }
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.72);
+            backdrop-filter: blur(4px);
+            z-index: 50;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            overflow-y: auto;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .modal-box {
+            background: #ffffff;
+            color: var(--ink-primary);
+            width: 100%;
+            max-width: 480px;
+            border-radius: var(--radius-xl);
+            padding: 18px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+            max-height: 92vh;
+            overflow-y: auto;
+        }
+
+        .toast-box {
+            position: fixed;
+            top: 14px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-16px);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 70;
+            background: rgba(15, 23, 42, 0.96);
+            color: #ffffff;
+            border: 1px solid rgba(16, 185, 129, 0.5);
+            border-radius: 16px;
+            padding: 10px 16px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            max-width: 92vw;
+            transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .toast-box.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .row-flex {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .space-between {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        @media print {
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+            }
+            .ambient-layer, .top-header, .no-print, .preset-grid, .draft-bar, .entry-inputs-grid, .wa-box, .modal-backdrop, .toast-box {
+                display: none !important;
+            }
+            .app-shell {
+                max-width: 100% !important;
+                padding: 0 !important;
+            }
+            .dash-card, .profile-banner, .kpi-tile {
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+            }
+            .profile-banner h2, .profile-banner div, .profile-banner strong {
+                color: #000000 !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Animated Ambient Mesh Background -->
+    <div class="ambient-layer" aria-hidden="true">
+        <div class="mesh-wave"></div>
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="orb orb-3"></div>
+    </div>
+
+    <!-- Live Bilingual Toast Notification -->
+    <div id="toast-box" class="toast-box" role="status" aria-live="polite">
+        <span id="toast-emoji" style="font-size:18px;">✅</span>
+        <div>
+            <div id="toast-en" style="font-size:13px;font-weight:800;">Saved</div>
+            <div id="toast-hi" style="font-size:11px;color:#cbd5e1;">सेव हो गया</div>
+        </div>
+    </div>
+
+    <!-- Sticky Header -->
+    <header class="top-header">
+        <div class="top-header-inner">
+            <div class="brand-box" onclick="triggerPulse(this); showDirectoryView();">
+                <div class="brand-logo">⚡</div>
+                <div style="min-width:0;">
+                    <h1 class="brand-title">
+                        Worker Attendance &amp; Wage Register <span class="bi-hi-inline" style="color:#cbd5e1;">(वर्कर हाज़िरी और वेतन रजिस्टर)</span>
+                    </h1>
+                    <p class="brand-sub">
+                        Live Animated Dashboard • Team, Family &amp; Supervision <span class="bi-hi-inline" style="color:#6ee7b7;">(एनिमेटेड डैशबोर्ड • टीम, परिवार व सुपरविज़न)</span>
+                    </p>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <span id="live-24h-clock" class="clock-pill" title="24h cycle: 12:00 AM to 12:00 AM">
+                    <span>🕛</span>
+                    <span id="live-clock-text">--:--:--</span>
+                    <span class="bi-hi-inline" style="color:#6ee7b7;">(24घं. घड़ी)</span>
+                </span>
+
+                <button type="button" id="header-undo-btn" class="anim-btn btn-undo-top" onclick="handleUndoClick(this)" disabled title="Undo / Back 1 Step (Alt+Z)">
+                    <span>↩️</span>
+                    <span class="bi-label">
+                        <span class="bi-en">Undo / Back</span>
+                        <span class="bi-hi">एक कदम पीछे</span>
+                    </span>
+                    <span id="header-undo-badge" class="count-pill">0</span>
+                </button>
+
+                <button type="button" id="header-add-btn" class="anim-btn btn-add-worker" onclick="triggerPulse(this); openWorkerModal();">
+                    <span style="font-size:16px;font-weight:900;">+</span>
+                    <span class="bi-label">
+                        <span class="bi-en">Add Worker</span>
+                        <span class="bi-hi">नया वर्कर जोड़ें</span>
+                    </span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Application Shell -->
+    <main id="main-shell" class="app-shell">
+
+        <!-- ===================================================================
+             VIEW 1: ANIMATED DASHBOARD, SEARCH & WORKER DIRECTORY
+             =================================================================== -->
+        <section id="view-directory" class="anim-enter">
+
+            <!-- Live Fluctuating KPI Counters -->
+            <div class="kpi-grid">
+                <div id="kpi-card-workers" class="kpi-tile kpi-live-fluctuate" onclick="triggerPulse(this); focusSearchBox();">
+                    <div class="kpi-top">
+                        <span class="bi-label">
+                            <span class="bi-en" style="font-size:12px;">Total Workers</span>
+                            <span class="bi-hi">कुल वर्कर</span>
+                        </span>
+                        <span class="kpi-icon" style="background:#d1fae5;color:#047857;">👷</span>
+                    </div>
+                    <div id="kpi-val-workers" class="kpi-value">0</div>
+                </div>
+
+                <div id="kpi-card-present" class="kpi-tile kpi-live-fluctuate" style="animation-delay:0.4s;" onclick="triggerPulse(this); showToast('Today\'s Present Workers', 'आज हाज़िर वर्कर की संख्या', '✅');">
+                    <div class="kpi-top">
+                        <span class="bi-label">
+                            <span class="bi-en" style="font-size:12px;">Today Present</span>
+                            <span class="bi-hi">आज हाज़िर</span>
+                        </span>
+                        <span class="kpi-icon" style="background:#dbeafe;color:#1d4ed8;">🟢</span>
+                    </div>
+                    <div id="kpi-val-present" class="kpi-value" style="color:#1d4ed8;">0</div>
+                </div>
+
+                <div id="kpi-card-hours" class="kpi-tile kpi-live-fluctuate" style="animation-delay:0.8s;" onclick="triggerPulse(this); showToast('Total Hours Worked', 'कुल काम के घंटे', '⏱️');">
+                    <div class="kpi-top">
+                        <span class="bi-label">
+                            <span class="bi-en" style="font-size:12px;">Hours Logged</span>
+                            <span class="bi-hi">कुल घंटे</span>
+                        </span>
+                        <span class="kpi-icon" style="background:#fef3c7;color:#b45309;">⏱️</span>
+                    </div>
+                    <div id="kpi-val-hours" class="kpi-value" style="color:#b45309;">0h</div>
+                </div>
+
+                <div id="kpi-card-payable" class="kpi-tile kpi-live-fluctuate" style="animation-delay:1.2s;" onclick="triggerPulse(this); showToast('Net Payable Balance', 'कुल बाकी देय वेतन', '💰');">
+                    <div class="kpi-top">
+                        <span class="bi-label">
+                            <span class="bi-en" style="font-size:12px;">Net Balance (₹)</span>
+                            <span class="bi-hi">बाकी देय राशि</span>
+                        </span>
+                        <span class="kpi-icon" style="background:#dcfce7;color:#15803d;">₹</span>
+                    </div>
+                    <div id="kpi-val-payable" class="kpi-value" style="color:#15803d;">₹0</div>
+                </div>
+            </div>
+
+            <!-- 7-Day Interactive Fluctuating Wage & Hours Pulse Strip -->
+            <div class="dash-card">
+                <div class="space-between">
+                    <div>
+                        <div class="bi-inline" style="font-size:14px;font-weight:800;color:#0f172a;">
+                            <span>📊 7-Day Fluctuating Wage &amp; Hour Pulse</span>
+                            <span class="bi-hi-inline">(7 दिन का वेतन व घंटे फ्लक्चुएशन)</span>
+                        </div>
+                        <div style="font-size:11px;color:#64748b;margin-top:2px;">
+                            Tap any day bar to inspect daily fluctuations • <span class="bi-hi-inline">किसी भी दिन पर टैप करके विवरण देखें</span>
+                        </div>
+                    </div>
+                    <span id="pulse-total-badge" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;">
+                        7d Wage: ₹0 <span class="bi-hi-inline">(7 दिन वेतन)</span>
+                    </span>
+                </div>
+                <div id="activity-pulse-strip" class="pulse-strip" aria-label="7-day fluctuating pulse"></div>
+            </div>
+
+            <!-- Search by Name, Unique Code or Mobile Number -->
+            <div class="dash-card">
+                <div class="search-row">
+                    <label for="search-worker-input" class="bi-inline" style="font-size:13.5px;font-weight:800;color:#0f172a;">
+                        <span>🔍 Search by Name, Unique Code or Mobile</span>
+                        <span class="bi-hi-inline">(नाम, यूनिक कोड या मोबाइल नंबर से खोजें)</span>
+                    </label>
+                    <div class="row-flex">
+                        <span id="directory-count-tag" style="background:#e0f2fe;color:#0369a1;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;">
+                            0 Workers <span class="bi-hi-inline">(वर्कर)</span>
+                        </span>
+                        <button type="button" class="anim-btn" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;padding:6px 10px;font-size:11.5px;" onclick="triggerPulse(this); clearAllRecordsWithUndo();">
+                            <span class="bi-label">
+                                <span class="bi-en">Clear All</span>
+                                <span class="bi-hi">सब साफ़ करें</span>
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="search-input-wrap">
+                    <input type="text" id="search-worker-input" class="field-input" oninput="renderDirectoryView()" placeholder="Search EMP-01, Name, or Mobile... (कोड, नाम या नंबर लिखें)">
+                    <button type="button" id="search-clear-btn" class="clear-x-btn hidden" onclick="clearSearchInput()" title="Clear search">&times;</button>
+                </div>
+                <p style="margin:8px 0 0;font-size:11.5px;color:#64748b;">
+                    Tap a worker card to open their individual profile, ledger, Undo controls &amp; WhatsApp sender. <span class="bi-hi-inline">(वर्कर कार्ड पर टैप करके उसी का अलग खाता व WhatsApp संदेश खोलें।)</span>
+                </p>
+            </div>
+
+            <!-- Individual Worker Cards Grid -->
+            <div id="workers-grid" class="workers-grid"></div>
+
+            <!-- Full JSON Backup & Restore -->
+            <div class="dash-card" style="margin-top:14px;">
+                <div class="space-between" style="margin-bottom:10px;">
+                    <div>
+                        <div class="bi-inline" style="font-size:14px;font-weight:800;">
+                            <span>💾 Full Backup &amp; Restore</span>
+                            <span class="bi-hi-inline">(पूरा डेटा बैकअप और रीस्टोर)</span>
+                        </div>
+                        <div style="font-size:11.5px;color:#64748b;margin-top:2px;">
+                            Save or restore all workers, photos, unique codes &amp; attendance records. <span class="bi-hi-inline">(सभी वर्कर, फ़ोटो, कोड और हाज़िरी सेव या लोड करें।)</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="row-flex">
+                    <button type="button" class="anim-btn" style="background:#0f172a;color:#ffffff;padding:10px 14px;font-size:12.5px;" onclick="triggerPulse(this); exportFullBackup();">
+                        <span>📥</span>
+                        <span class="bi-label">
+                            <span class="bi-en">Download Full Backup</span>
+                            <span class="bi-hi">पूरा बैकअप सेव करें</span>
+                        </span>
+                    </button>
+                    <label class="anim-btn" style="background:#ffffff;color:#0f172a;border:1.5px solid #cbd5e1;padding:9px 14px;font-size:12.5px;">
+                        <span>📂</span>
+                        <span class="bi-label">
+                            <span class="bi-en">Restore Backup File</span>
+                            <span class="bi-hi">बैकअप फ़ाइल लोड करें</span>
+                        </span>
+                        <input type="file" id="full-restore-file" accept=".json" onchange="importBackupFile(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================
+             VIEW 2: SINGLE WORKER PROFILE, ATTENDANCE, UNDO & WHATSAPP
+             =================================================================== -->
+        <section id="view-worker-detail" class="hidden anim-enter">
+
+            <!-- Top Back & Profile Action Bar -->
+            <div class="space-between no-print" style="margin-bottom:12px;">
+                <button type="button" class="anim-btn" style="background:#ffffff;color:#0f172a;padding:9px 14px;font-size:12.5px;box-shadow:var(--shadow-card);" onclick="triggerPulse(this); showDirectoryView();">
+                    <span>←</span>
+                    <span class="bi-label">
+                        <span class="bi-en">All Workers</span>
+                        <span class="bi-hi">सभी वर्कर</span>
+                    </span>
+                </button>
+
+                <div class="row-flex">
+                    <button type="button" class="anim-btn" style="background:#ffffff;color:#0f172a;padding:9px 12px;font-size:12px;box-shadow:var(--shadow-card);" onclick="triggerPulse(this); editActiveWorker();">
+                        <span>✏️</span>
+                        <span class="bi-label">
+                            <span class="bi-en">Edit Profile</span>
+                            <span class="bi-hi">प्रोफ़ाइल बदलें</span>
+                        </span>
+                    </button>
+                    <button type="button" class="anim-btn" style="background:#ffe4e6;color:#be123c;border:1px solid #fecdd3;padding:9px 12px;font-size:12px;" onclick="triggerPulse(this); deleteActiveWorker();">
+                        <span>🗑️</span>
+                        <span class="bi-label">
+                            <span class="bi-en">Delete Worker</span>
+                            <span class="bi-hi">वर्कर हटाएं</span>
+                        </span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Individual Worker Identity & Rates Banner -->
+            <div id="worker-profile-banner" class="profile-banner"></div>
+
+            <!-- Month Filter & Per-Worker Backup / CSV / PDF / WhatsApp Copy -->
+            <div class="dash-card no-print">
+                <div class="space-between">
+                    <div class="row-flex">
+                        <label for="worker-month-filter" class="bi-label" style="font-size:12px;">
+                            <span class="bi-en">Filter Month</span>
+                            <span class="bi-hi">महीना चुनें</span>
+                        </label>
+                        <input type="month" id="worker-month-filter" class="field-input" style="width:auto;padding:8px 10px;font-size:13px;" onchange="renderWorkerDetailView()">
+                        <button type="button" class="anim-btn" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:8px 11px;font-size:12px;" onclick="triggerPulse(this); selectCurrentMonthFilter();">
+                            <span class="bi-label">
+                                <span class="bi-en">This Month</span>
+                                <span class="bi-hi">यह महीना</span>
+                            </span>
+                        </button>
+                        <button type="button" class="anim-btn" style="background:#f1f5f9;color:#334155;padding:8px 11px;font-size:12px;" onclick="triggerPulse(this); clearMonthFilter();">
+                            <span class="bi-label">
+                                <span class="bi-en">All Dates</span>
+                                <span class="bi-hi">सभी तारीख़</span>
+                            </span>
+                        </button>
+                    </div>
+
+                    <div class="row-flex">
+                        <button type="button" class="anim-btn" style="background:#2563eb;color:#ffffff;padding:8px 12px;font-size:12px;" onclick="triggerPulse(this); printMonthlyStatementPDF();">
+                            <span>📄</span>
+                            <span class="bi-label">
+                                <span class="bi-en">Save / Print PDF</span>
+                                <span class="bi-hi">मंथली PDF सेव</span>
+                            </span>
+                        </button>
+                        <button type="button" class="anim-btn" style="background:#059669;color:#ffffff;padding:8px 12px;font-size:12px;" onclick="triggerPulse(this); copySummaryText(buildWhatsAppMessageText(), 'WhatsApp summary copied', 'WhatsApp रिपोर्ट कॉपी हुई');">
+                            <span>📋</span>
+                            <span class="bi-label">
+                                <span class="bi-en">Copy Summary</span>
+                                <span class="bi-hi">सारांश कॉपी</span>
+                            </span>
+                        </button>
+                        <button type="button" class="anim-btn" style="background:#0f172a;color:#ffffff;padding:8px 12px;font-size:12px;" onclick="triggerPulse(this); exportWorkerCSV();">
+                            <span>📊</span>
+                            <span class="bi-label">
+                                <span class="bi-en">Export CSV</span>
+                                <span class="bi-hi">CSV फ़ाइल</span>
+                            </span>
+                        </button>
+                        <button type="button" class="anim-btn" style="background:#f59e0b;color:#0f172a;padding:8px 12px;font-size:12px;" onclick="triggerPulse(this); exportWorkerJSON();">
+                            <span>💾</span>
+                            <span class="bi-label">
+                                <span class="bi-en">Worker Backup</span>
+                                <span class="bi-hi">वर्कर बैकअप</span>
+                            </span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Individual Worker Summary KPIs -->
+            <div class="kpi-grid">
+                <div class="kpi-tile" onclick="triggerPulse(this)">
+                    <span class="bi-label">
+                        <span class="bi-en" style="font-size:11.5px;">Present / Absent</span>
+                        <span class="bi-hi">हाज़िर / अनुपस्थित</span>
+                    </span>
+                    <div id="w-kpi-att" class="kpi-value" style="font-size:18px;">0 P / 0 A</div>
+                </div>
+                <div class="kpi-tile" onclick="triggerPulse(this)">
+                    <span class="bi-label">
+                        <span class="bi-en" style="font-size:11.5px;">Total Hours</span>
+                        <span class="bi-hi">कुल घंटे</span>
+                    </span>
+                    <div id="w-kpi-hrs" class="kpi-value" style="font-size:18px;color:#2563eb;">0h</div>
+                </div>
+                <div class="kpi-tile" onclick="triggerPulse(this)">
+                    <span class="bi-label">
+                        <span class="bi-en" style="font-size:11.5px;">Earned / Advance</span>
+                        <span class="bi-hi">कमाई / एडवांस</span>
+                    </span>
+                    <div id="w-kpi-earn-adv" class="kpi-value" style="font-size:16px;color:#047857;">₹0 / ₹0</div>
+                </div>
+                <div class="kpi-tile" style="background:#ecfdf5;border-color:#6ee7b7;" onclick="triggerPulse(this)">
+                    <span class="bi-label">
+                        <span class="bi-en" style="font-size:11.5px;color:#065f46;">Balance Due (₹)</span>
+                        <span class="bi-hi" style="color:#047857;">बाकी देय राशि</span>
+                    </span>
+                    <div id="w-kpi-net" class="kpi-value" style="font-size:20px;color:#064e3b;">₹0</div>
+                </div>
+            </div>
+
+            <!-- Manual Attendance, Wage, Advance, Step-by-Step Undo & WhatsApp Builder -->
+            <div class="dash-card" style="border:2px solid rgba(16, 185, 129, 0.45);">
+                <div class="space-between" style="margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #e2e8f0;">
+                    <div>
+                        <div class="bi-inline" style="font-size:15px;font-weight:900;">
+                            <span>📅 Attendance, Hours, Wage &amp; Advance</span>
+                            <span class="bi-hi-inline">(हाज़िरी, घंटे, वेतन और एडवांस)</span>
+                        </div>
+                        <div style="font-size:11.5px;color:#64748b;margin-top:2px;">
+                            Tap a shift or type manually; use Undo / Back anytime before saving. <span class="bi-hi-inline">(शिफ्ट चुनें या मैन्युअल भरें; सेव करने से पहले Undo / Back दबाएं।)</span>
+                        </div>
+                    </div>
+                    <div class="row-flex">
+                        <input type="date" id="entry-date-input" class="field-input" style="width:auto;padding:8px 10px;font-size:13px;" onchange="onDatePickerChange()">
+                        <button type="button" class="anim-btn" style="background:#f1f5f9;color:#0f172a;padding:8px 11px;font-size:12px;" onclick="triggerPulse(this); setEntryDateToToday();">
+                            <span class="bi-label">
+                                <span class="bi-en">Today (12AM Auto)</span>
+                                <span class="bi-hi">आज (12 बजे ऑटो)</span>
+                            </span>
+                        </button>
+                        <span id="midnight-rollover-badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:6px 10px;border-radius:999px;font-size:11px;font-weight:800;">
+                            Auto 12:00 AM Rollover Active <span class="bi-hi-inline">(रात 12 बजे ऑटो तारीख़)</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Quick Preset Buttons (Draft State First) -->
+                <div class="preset-grid">
+                    <button type="button" id="preset-btn-P8" class="anim-btn preset-btn" onclick="applyDraftPreset('P8', this)">
+                        <span class="bi-label">
+                            <span class="bi-en">Present (8h)</span>
+                            <span class="bi-hi">हाज़िर (8 घंटा)</span>
+                        </span>
+                    </button>
+                    <button type="button" id="preset-btn-P12" class="anim-btn preset-btn" onclick="applyDraftPreset('P12', this)">
+                        <span class="bi-label">
+                            <span class="bi-en">12h Shift / OT</span>
+                            <span class="bi-hi">12 घंटा / ओवरटाइम</span>
+                        </span>
+                    </button>
+                    <button type="button" id="preset-btn-HALF" class="anim-btn preset-btn" onclick="applyDraftPreset('HALF', this)">
+                        <span class="bi-label">
+                            <span class="bi-en">Half Day (4h)</span>
+                            <span class="bi-hi">आधा दिन (4 घंटा)</span>
+                        </span>
+                    </button>
+                    <button type="button" id="preset-btn-ABSENT" class="anim-btn preset-btn" onclick="applyDraftPreset('ABSENT', this)">
+                        <span class="bi-label">
+                            <span class="bi-en">Absent (0h)</span>
+                            <span class="bi-hi">अनुपस्थित (0 घंटा)</span>
+                        </span>
+                    </button>
+                </div>
+
+                <!-- Draft Status + Step-by-Step Undo / Back + Save Entry -->
+                <div class="draft-bar">
+                    <div class="row-flex">
+                        <span id="draft-status-pill" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:4px 10px;border-radius:8px;font-size:11.5px;font-weight:900;">
+                            DRAFT • ड्राफ्ट
+                        </span>
+                        <span id="draft-summary-text" style="font-size:12px;font-weight:700;color:#1e293b;">
+                            Select or edit values, then tap Save Entry.
+                        </span>
+                    </div>
+                    <div class="row-flex">
+                        <button type="button" id="detail-undo-btn" class="anim-btn" style="background:#ffffff;color:#92400e;border:1.5px solid #f59e0b;padding:8px 12px;font-size:12px;" onclick="handleUndoClick(this)" disabled>
+                            <span>↩️</span>
+                            <span class="bi-label">
+                                <span class="bi-en">Undo / Back</span>
+                                <span class="bi-hi">एक कदम पीछे</span>
+                            </span>
+                            <span id="detail-undo-badge" class="count-pill">0</span>
+                        </button>
+                        <button type="button" id="save-entry-btn" class="anim-btn" style="background:linear-gradient(135deg,#10b981,#059669);color:#ffffff;padding:9px 16px;font-size:12.5px;box-shadow:0 8px 18px rgba(16,185,129,0.32);" onclick="saveDraftEntry(this)">
+                            <span>💾</span>
+                            <span class="bi-label">
+                                <span class="bi-en">Save Entry</span>
+                                <span class="bi-hi">एंट्री सेव करें</span>
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Manual Hours, Wage (₹), Advance (₹) & Remark -->
+                <div class="entry-inputs-grid">
+                    <div>
+                        <label for="entry-hours-input" class="bi-label" style="font-size:12px;margin-bottom:4px;">
+                            <span class="bi-en">Hours Worked</span>
+                            <span class="bi-hi">काम के घंटे</span>
+                        </label>
+                        <input type="number" id="entry-hours-input" class="field-input" min="0" max="24" step="0.5" placeholder="e.g. 8 or 12" onfocus="snapshotBeforeTyping()" oninput="handleManualHoursChange()">
+                    </div>
+                    <div>
+                        <label for="entry-amount-input" class="bi-label" style="font-size:12px;margin-bottom:4px;">
+                            <span class="bi-en">Wage Amount (₹)</span>
+                            <span class="bi-hi">दिन की कमाई</span>
+                        </label>
+                        <input type="number" id="entry-amount-input" class="field-input" style="color:#047857;font-weight:800;" min="0" step="any" placeholder="₹ Amount" onfocus="snapshotBeforeTyping()" oninput="handleManualMetaChange()">
+                    </div>
+                    <div>
+                        <div class="space-between" style="margin-bottom:4px;">
+                            <label for="entry-advance-input" class="bi-label" style="font-size:12px;">
+                                <span class="bi-en">Advance Paid (₹)</span>
+                                <span class="bi-hi">दिया गया एडवांस</span>
+                            </label>
+                            <button type="button" style="background:none;border:none;color:#be123c;font-size:11px;font-weight:800;cursor:pointer;" onclick="removeDraftAdvanceWithUndo()">
+                                ✕ Remove <span class="bi-hi-inline">(हटाएं)</span>
+                            </button>
+                        </div>
+                        <input type="number" id="entry-advance-input" class="field-input" style="color:#b45309;font-weight:800;" min="0" step="any" placeholder="₹ 0 (Add/Remove)" onfocus="snapshotBeforeTyping()" oninput="handleManualMetaChange()">
+                    </div>
+                    <div>
+                        <label for="entry-note-input" class="bi-label" style="font-size:12px;margin-bottom:4px;">
+                            <span class="bi-en">Shift / Work Note</span>
+                            <span class="bi-hi">काम की टिप्पणी</span>
+                        </label>
+                        <input type="text" id="entry-note-input" class="field-input" placeholder="e.g. Line-2 / OT" onfocus="snapshotBeforeTyping()" oninput="handleManualMetaChange()">
+                    </div>
+                </div>
+
+                <!-- Instant WhatsApp Message Builder & Direct Send -->
+                <div class="wa-box">
+                    <div class="space-between" style="margin-bottom:8px;">
+                        <div>
+                            <div class="bi-inline" style="font-size:13.5px;font-weight:900;color:#064e3b;">
+                                <span>💬 WhatsApp Report Message</span>
+                                <span class="bi-hi-inline">(WhatsApp संदेश तैयार करें)</span>
+                            </div>
+                            <div id="wa-target-phone-label" style="font-size:11px;color:#047857;font-weight:700;margin-top:2px;">
+                                Target Mobile: -- <span class="bi-hi-inline">(मोबाइल नंबर)</span>
+                            </div>
+                        </div>
+                        <div class="row-flex">
+                            <button type="button" class="anim-btn" style="background:#ffffff;color:#065f46;border:1px solid #6ee7b7;padding:7px 11px;font-size:11.5px;" onclick="triggerPulse(this); refreshWhatsAppComposer(false);">
+                                <span class="bi-label">
+                                    <span class="bi-en">Auto-Fill Text</span>
+                                    <span class="bi-hi">ऑटो मैसेज भरें</span>
+                                </span>
+                            </button>
+                            <button type="button" class="anim-btn" style="background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;padding:7px 11px;font-size:11.5px;" onclick="triggerPulse(this); copySummaryText(document.getElementById('wa-message-textarea').value, 'Message copied', 'मैसेज कॉपी हो गया');">
+                                <span>📋</span>
+                                <span class="bi-label">
+                                    <span class="bi-en">Copy Text</span>
+                                    <span class="bi-hi">कॉपी करें</span>
+                                </span>
+                            </button>
+                            <button type="button" id="send-whatsapp-btn" class="anim-btn" style="background:linear-gradient(135deg,#16a34a,#15803d);color:#ffffff;padding:8px 14px;font-size:12px;box-shadow:0 6px 16px rgba(22,163,74,0.32);" onclick="openWhatsAppWithMessage(this)">
+                                <span>📲</span>
+                                <span class="bi-label">
+                                    <span class="bi-en">Send on WhatsApp</span>
+                                    <span class="bi-hi">WhatsApp पर भेजें</span>
+                                </span>
+                            </button>
+                        </div>
+                    </div>
+                    <textarea id="wa-message-textarea" class="wa-textarea" aria-label="WhatsApp report message"></textarea>
+                </div>
+            </div>
+
+            <!-- Individual Worker Monthly Summary & Date-wise Ledger Table -->
+            <div class="dash-card" style="padding:0;overflow:hidden;">
+                <div class="space-between" style="padding:14px 16px;background:#f8fafc;border-bottom:1px solid #e2e8f0;">
+                    <div>
+                        <div class="bi-inline" style="font-size:14.5px;font-weight:900;">
+                            <span>📜 Individual Worker Monthly Summary &amp; Ledger</span>
+                            <span class="bi-hi-inline">(वर्कर का मासिक सारांश व तारीख़वार खाता)</span>
+                        </div>
+                        <div id="monthly-summary-strip" style="font-size:11.5px;color:#334155;font-weight:700;margin-top:3px;">
+                            Month Summary • <span class="bi-hi-inline">महीने का कुल हिसाब</span>
+                        </div>
+                    </div>
+                    <span id="ledger-row-badge" style="background:#e2e8f0;color:#0f172a;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:800;">
+                        0 Entries <span class="bi-hi-inline">(एंट्री)</span>
+                    </span>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>
+                                    <span class="bi-label"><span class="bi-en">Date</span><span class="bi-hi">तारीख़</span></span>
+                                </th>
+                                <th>
+                                    <span class="bi-label"><span class="bi-en">Status</span><span class="bi-hi">स्थिति</span></span>
+                                </th>
+                                <th class="num-right">
+                                    <span class="bi-label"><span class="bi-en">Hours</span><span class="bi-hi">घंटे</span></span>
+                                </th>
+                                <th class="num-right">
+                                    <span class="bi-label"><span class="bi-en">Wage (₹)</span><span class="bi-hi">कमाई</span></span>
+                                </th>
+                                <th class="num-right">
+                                    <span class="bi-label"><span class="bi-en">Advance (₹)</span><span class="bi-hi">एडवांस</span></span>
+                                </th>
+                                <th class="num-right">
+                                    <span class="bi-label"><span class="bi-en">Day Net (₹)</span><span class="bi-hi">दिन का बाकी</span></span>
+                                </th>
+                                <th>
+                                    <span class="bi-label"><span class="bi-en">Note</span><span class="bi-hi">टिप्पणी</span></span>
+                                </th>
+                                <th class="num-right no-print">
+                                    <span class="bi-label"><span class="bi-en">Actions</span><span class="bi-hi">कार्रवाई</span></span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody id="worker-ledger-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- =====================================================================
+         MODAL 1: ADD / EDIT WORKER PROFILE (PHOTO, CODE, MOBILE, NAME, RATES)
+         ===================================================================== -->
+    <div id="worker-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="worker-modal-title">
+        <div class="modal-box modal-pop">
+            <div class="space-between" style="padding-bottom:10px;border-bottom:1px solid #e2e8f0;margin-bottom:14px;">
+                <h2 id="worker-modal-title" class="bi-inline" style="margin:0;font-size:16px;font-weight:900;">
+                    <span>Add Worker Profile</span>
+                    <span class="bi-hi-inline">(नया वर्कर प्रोफ़ाइल)</span>
+                </h2>
+                <button type="button" style="background:#f1f5f9;color:#0f172a;border:none;border-radius:999px;width:32px;height:32px;font-size:18px;font-weight:900;cursor:pointer;" onclick="closeWorkerModal()">&times;</button>
+            </div>
+
+            <form id="worker-form" onsubmit="submitWorkerForm(event)">
+                <input type="hidden" id="w-edit-id">
+
+                <!-- Photo / Initial Avatar Preview & Upload -->
+                <div style="display:flex;align-items:center;gap:12px;background:#f8fafc;padding:10px;border-radius:14px;border:1px solid #e2e8f0;margin-bottom:12px;">
+                    <img id="w-photo-preview" src="" alt="Worker avatar" class="avatar-img" style="width:60px;height:60px;">
+                    <div style="flex:1;">
+                        <label class="anim-btn" style="background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;padding:7px 11px;font-size:12px;">
+                            <span>📷</span>
+                            <span class="bi-label">
+                                <span class="bi-en">Upload Photo</span>
+                                <span class="bi-hi">फ़ोटो चुनें</span>
+                            </span>
+                            <input type="file" id="w-photo-file" accept="image/*" onchange="handlePhotoUpload(event)" class="hidden">
+                        </label>
+                        <button type="button" style="margin-left:6px;background:none;border:none;color:#be123c;font-size:11.5px;font-weight:800;cursor:pointer;" onclick="clearUploadedPhoto()">
+                            Use Initials <span class="bi-hi-inline">(अक्षर अवतार)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+                    <div>
+                        <label for="w-code-input" class="bi-label" style="font-size:12px;margin-bottom:4px;">
+                            <span class="bi-en">Unique Code *</span>
+                            <span class="bi-hi">यूनिक कोड</span>
+                        </label>
+                        <input type="text" id="w-code-input" class="field-input" required placeholder="e.g. EMP-01">
+                    </div>
+                    <div>
+                        <label for="w-mobile-input" class="bi-label" style="font-size:12px;margin-bottom:4px;">
+                            <span class="bi-en">Mobile Number *</span>
+                            <span class="bi-hi">मोबाइल नंबर</span>
+                        </label>
+                        <input type="tel" id="w-mobile-input" class="field-input" required placeholder="9876543210">
+                    </div>
+                </div>
+
+                <div style="margin-bottom:10px;">
+                    <label for="w-name-input" class="bi-label" style="font-size:12px;margin-bottom:4px;">
+                        <span class="bi-en">Worker Full Name *</span>
+                        <span class="bi-hi">वर्कर का पूरा नाम</span>
+                    </label>
+                    <input type="text" id="w-name-input" class="field-input" required placeholder="e.g. Rajesh Kumar">
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+                    <div>
+                        <label for="w-rate8-input" class="bi-label" style="font-size:12px;margin-bottom:4px;">
+                            <span class="bi-en">8h Shift Rate (₹) *</span>
+                            <span class="bi-hi">8 घंटे का वेतन</span>
+                        </label>
+                        <input type="number" id="w-rate8-input" class="field-input" required min="0" step="any" value="550">
+                    </div>
+                    <div>
+                        <label for="w-rate12-input" class="bi-label" style="font-size:12px;margin-bottom:4px;">
+                            <span class="bi-en">12h Shift Rate (₹) *</span>
+                            <span class="bi-hi">12 घंटे का वेतन</span>
+                        </label>
+                        <input type="number" id="w-rate12-input" class="field-input" required min="0" step="any" value="825">
+                    </div>
+                </div>
+
+                <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:10px;border-top:1px solid #e2e8f0;">
+                    <button type="button" class="anim-btn" style="background:#f1f5f9;color:#334155;padding:9px 14px;font-size:12.5px;" onclick="closeWorkerModal()">
+                        <span class="bi-label">
+                            <span class="bi-en">Cancel</span>
+                            <span class="bi-hi">रद्द करें</span>
+                        </span>
+                    </button>
+                    <button type="submit" class="anim-btn" style="background:linear-gradient(135deg,#10b981,#059669);color:#ffffff;padding:9px 16px;font-size:12.5px;">
+                        <span class="bi-label">
+                            <span class="bi-en">Save Worker</span>
+                            <span class="bi-hi">वर्कर सेव करें</span>
+                        </span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         MODAL 2: IN-APP CONFIRMATION DIALOG (NO BROWSER alert/confirm)
+         ===================================================================== -->
+    <div id="confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+        <div class="modal-box modal-pop" style="max-width:390px;">
+            <div class="bi-inline" style="font-size:15.5px;font-weight:900;margin-bottom:6px;">
+                <span>⚠️ Confirm Action</span>
+                <span class="bi-hi-inline">(पुष्टि करें)</span>
+            </div>
+            <p id="confirm-msg-en" style="margin:0 0 4px;font-size:13.5px;font-weight:700;color:#0f172a;"></p>
+            <p id="confirm-msg-hi" style="margin:0 0 14px;font-size:12px;color:#475569;"></p>
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+                <button type="button" class="anim-btn" style="background:#f1f5f9;color:#334155;padding:8px 14px;font-size:12.5px;" onclick="closeConfirmDialog()">
+                    <span class="bi-label">
+                        <span class="bi-en">Cancel</span>
+                        <span class="bi-hi">रद्द करें</span>
+                    </span>
+                </button>
+                <button type="button" id="confirm-ok-btn" class="anim-btn" style="background:#e11d48;color:#ffffff;padding:8px 14px;font-size:12.5px;">
+                    <span class="bi-label">
+                        <span class="bi-en">Confirm</span>
+                        <span class="bi-hi">हाँ, करें</span>
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================================
+           4. APPLICATION STATE, 24-HOUR MIDNIGHT ROLLOVER & UNDO ENGINE
+           ===================================================================== */
+        const STORAGE_KEY = 'worker_register_dashboard_v4';
+        const MAX_UNDO = 60;
+
+        let workers = [];
+        let records = [];
+        let activeWorkerId = null;
+        let draftPhotoData = '';
+        let undoStack = [];
+        let typingSnapSaved = false;
+        let confirmCallback = null;
+        let trackedSystemDate = getTodayISO();
+
+        function getTodayISO() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function formatLive24hClockText() {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const ss = String(now.getSeconds()).padStart(2, '0');
+            return `${getTodayISO()} • ${hh}:${mm}:${ss}`;
+        }
+
+        function checkMidnightRollover() {
+            const clockEl = document.getElementById('live-clock-text');
+            if (clockEl) clockEl.textContent = formatLive24hClockText();
+
+            const currentSysDate = getTodayISO();
+            if (currentSysDate !== trackedSystemDate) {
+                const previousDate = trackedSystemDate;
+                trackedSystemDate = currentSysDate;
+
+                if (activeWorkerId) {
+                    pushDraftUndo(`12:00 AM Rollover (${previousDate} -> ${currentSysDate})`);
+                    const dateInput = document.getElementById('entry-date-input');
+                    if (dateInput) {
+                        dateInput.value = currentSysDate;
+                        loadFormForSelectedDate();
+                        refreshWhatsAppComposer(true);
+                    }
+                    const mFilter = document.getElementById('worker-month-filter');
+                    if (mFilter && mFilter.value) {
+                        mFilter.value = currentSysDate.slice(0, 7);
+                    }
+                    renderWorkerDetailView(false);
+                } else {
+                    renderDirectoryView();
+                }
+
+                showToast(
+                    `12:00 AM Rollover: Switched to ${currentSysDate}`,
+                    `रात 12 बजे के बाद नई तारीख़ (${currentSysDate}) सेट हो गई`,
+                    '🕛'
+                );
+            }
+        }
+
+        function escapeText(str) {
+            return String(str || '').replace(/[&<>"']/g, ch => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[ch]));
+        }
+
+        function makeInitialAvatarDataUrl(name, code) {
+            const cleaned = String(name || code || 'W').trim();
+            const parts = cleaned.split(/\s+/).filter(Boolean);
+            const initials = parts.length >= 2
+                ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+                : cleaned.slice(0, 2).toUpperCase();
+
+            let hash = 0;
+            const seed = String(code || name || '1');
+            for (let i = 0; i < seed.length; i++) {
+                hash = seed.charCodeAt(i) + ((hash << 5) - hash);
+            }
+            const palettes = [
+                ['#0f766e', '#14b8a6'],
+                ['#1d4ed8', '#3b82f6'],
+                ['#b45309', '#f59e0b'],
+                ['#7e22ce', '#a855f7'],
+                ['#be123c', '#f43f5e']
+            ];
+            const [c1, c2] = palettes[Math.abs(hash) % palettes.length];
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+                <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>
+                <rect width="96" height="96" rx="48" fill="url(#g)"/>
+                <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="36" font-weight="800">${initials}</text>
+            </svg>`;
+            return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+        }
+
+        function getWorkerAvatarSrc(worker) {
+            if (worker && worker.photo) return worker.photo;
+            return makeInitialAvatarDataUrl(worker ? worker.name : 'W', worker ? worker.code : 'EMP');
+        }
+
+        /* =====================================================================
+           5. CLICK FLUCTUATION / RIPPLE & TOAST HELPERS
+           ===================================================================== */
+        function triggerPulse(el) {
+            if (!el) return;
+            el.classList.remove('fluctuate-now');
+            void el.offsetWidth;
+            el.classList.add('fluctuate-now');
+            setTimeout(() => el.classList.remove('fluctuate-now'), 520);
+        }
+
+        function attachGlobalRippleEffect() {
+            document.addEventListener('pointerdown', e => {
+                const target = e.target.closest('.anim-btn, .kpi-tile, .worker-card');
+                if (!target || target.disabled) return;
+                const rect = target.getBoundingClientRect();
+                const ripple = document.createElement('span');
+                ripple.className = 'click-ripple';
+                ripple.style.left = `${e.clientX - rect.left}px`;
+                ripple.style.top = `${e.clientY - rect.top}px`;
+                target.appendChild(ripple);
+                setTimeout(() => ripple.remove(), 580);
+            });
+        }
+
+        let toastTimer = null;
+        function showToast(enMsg, hiMsg, emoji = '✅') {
+            const box = document.getElementById('toast-box');
+            document.getElementById('toast-emoji').textContent = emoji;
+            document.getElementById('toast-en').textContent = enMsg;
+            document.getElementById('toast-hi').textContent = hiMsg;
+            box.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                box.classList.remove('show');
+            }, 2800);
+        }
+
+        /* =====================================================================
+           6. LOCAL STORAGE & INITIAL SEED DATA
+           ===================================================================== */
+        function seedSampleWorkers() {
+            const today = getTodayISO();
+            const d1 = new Date(today + 'T12:00:00');
+            d1.setDate(d1.getDate() - 1);
+            const yesterday = d1.toISOString().slice(0, 10);
+
+            workers = [
+                {
+                    id: 'w_sample_1',
+                    code: 'EMP-01',
+                    name: 'Ramesh Yadav',
+                    mobile: '9876543210',
+                    rate8: 550,
+                    rate12: 825,
+                    photo: ''
+                },
+                {
+                    id: 'w_sample_2',
+                    code: 'EMP-02',
+                    name: 'Suresh Verma',
+                    mobile: '9811223344',
+                    rate8: 550,
+                    rate12: 825,
+                    photo: ''
+                }
+            ];
+
+            records = [
+                {
+                    id: 'rec_sample_1',
+                    workerId: 'w_sample_1',
+                    date: yesterday,
+                    status: 'P12',
+                    hours: 12,
+                    amount: 825,
+                    advance: 200,
+                    note: '12h Shift / OT',
+                    updatedAt: Date.now() - 86400000
+                },
+                {
+                    id: 'rec_sample_2',
+                    workerId: 'w_sample_1',
+                    date: today,
+                    status: 'P8',
+                    hours: 8,
+                    amount: 550,
+                    advance: 0,
+                    note: 'Morning Shift',
+                    updatedAt: Date.now()
+                },
+                {
+                    id: 'rec_sample_3',
+                    workerId: 'w_sample_2',
+                    date: today,
+                    status: 'P12',
+                    hours: 12,
+                    amount: 825,
+                    advance: 150,
+                    note: 'Line-1 Overtime',
+                    updatedAt: Date.now()
+                }
+            ];
+            persistState();
+        }
+
+        function persistState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({ workers, records }));
+            } catch (err) {
+                showToast('Storage full: use Backup JSON', 'स्टोरेज भर गया: बैकअप फ़ाइल सेव करें', '⚠️');
+            }
+        }
+
+        function loadState() {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) {
+                seedSampleWorkers();
+                return;
+            }
+            const parsed = JSON.parse(raw);
+            workers = Array.isArray(parsed.workers) ? parsed.workers : [];
+            records = Array.isArray(parsed.records) ? parsed.records : [];
+        }
+
+        /* =====================================================================
+           7. STEP-BY-STEP UNDO / BACK STACK (DRAFTS, ADVANCES, SAVES, DELETES)
+           ===================================================================== */
+        function captureDraftSnapshot() {
+            return {
+                date: document.getElementById('entry-date-input').value,
+                hours: document.getElementById('entry-hours-input').value,
+                amount: document.getElementById('entry-amount-input').value,
+                advance: document.getElementById('entry-advance-input').value,
+                note: document.getElementById('entry-note-input').value,
+                preset: document.getElementById('entry-date-input').dataset.draftPreset || 'P8',
+                waText: document.getElementById('wa-message-textarea').value
+            };
+        }
+
+        function restoreDraftSnapshot(snap) {
+            if (!snap) return;
+            document.getElementById('entry-date-input').value = snap.date;
+            document.getElementById('entry-date-input').dataset.draftPreset = snap.preset || 'P8';
+            document.getElementById('entry-hours-input').value = snap.hours;
+            document.getElementById('entry-amount-input').value = snap.amount;
+            document.getElementById('entry-advance-input').value = snap.advance;
+            document.getElementById('entry-note-input').value = snap.note;
+            highlightPresetButton(snap.preset || 'P8');
+            updateDraftBanner();
+            if (typeof snap.waText === 'string') {
+                document.getElementById('wa-message-textarea').value = snap.waText;
+            }
+        }
+
+        function pushUndoItem(item) {
+            undoStack.push(item);
+            if (undoStack.length > MAX_UNDO) undoStack.shift();
+            typingSnapSaved = false;
+            refreshUndoBadges();
+        }
+
+        function pushDraftUndo(label) {
+            if (!activeWorkerId) return;
+            pushUndoItem({
+                kind: 'DRAFT',
+                label,
+                workerId: activeWorkerId,
+                draft: captureDraftSnapshot()
+            });
+        }
+
+        function pushDataUndo(label, targetWorkerId = null) {
+            pushUndoItem({
+                kind: 'DATA',
+                label,
+                workerId: targetWorkerId || activeWorkerId,
+                workers: JSON.parse(JSON.stringify(workers)),
+                records: JSON.parse(JSON.stringify(records)),
+                draft: activeWorkerId ? captureDraftSnapshot() : null
+            });
+        }
+
+        function snapshotBeforeTyping() {
+            if (!activeWorkerId || typingSnapSaved) return;
+            pushDraftUndo('Manual Input Edit / मैन्युअल बदलाव');
+            typingSnapSaved = true;
+        }
+
+        function refreshUndoBadges() {
+            const count = undoStack.length;
+            const topBtn = document.getElementById('header-undo-btn');
+            const topBadge = document.getElementById('header-undo-badge');
+            topBtn.disabled = count === 0;
+            topBadge.textContent = String(count);
+
+            const detBtn = document.getElementById('detail-undo-btn');
+            const detBadge = document.getElementById('detail-undo-badge');
+            if (detBtn && detBadge) {
+                detBtn.disabled = count === 0;
+                detBadge.textContent = String(count);
+            }
+        }
+
+        function handleUndoClick(btnEl) {
+            if (undoStack.length === 0) return;
+            triggerPulse(btnEl);
+            const item = undoStack.pop();
+            typingSnapSaved = false;
+
+            if (item.kind === 'DRAFT') {
+                if (activeWorkerId !== item.workerId) {
+                    openWorkerProfile(item.workerId, false);
+                }
+                restoreDraftSnapshot(item.draft);
+                refreshWhatsAppComposer(true);
+            } else if (item.kind === 'DATA') {
+                workers = item.workers;
+                records = item.records;
+                persistState();
+                if (item.workerId && workers.some(w => w.id === item.workerId)) {
+                    openWorkerProfile(item.workerId, false);
+                    if (item.draft) restoreDraftSnapshot(item.draft);
+                } else {
+                    showDirectoryView(false);
+                }
+            }
+
+            refreshUndoBadges();
+            showToast(`Undid: ${item.label}`, `वापस लिया: ${item.label}`, '↩️');
+        }
+
+        /* =====================================================================
+           8. NAVIGATION, DASHBOARD KPIs & 7-DAY FLUCTUATING PULSE STRIP
+           ===================================================================== */
+        function showDirectoryView(animate = true) {
+            activeWorkerId = null;
+            document.getElementById('view-worker-detail').classList.add('hidden');
+            const dirView = document.getElementById('view-directory');
+            dirView.classList.remove('hidden');
+            if (animate) {
+                dirView.classList.remove('anim-enter');
+                void dirView.offsetWidth;
+                dirView.classList.add('anim-enter');
+            }
+            renderDirectoryView();
+            refreshUndoBadges();
+        }
+
+        function focusSearchBox() {
+            const inp = document.getElementById('search-worker-input');
+            inp.focus();
+            inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function clearSearchInput() {
+            document.getElementById('search-worker-input').value = '';
+            renderDirectoryView();
+        }
+
+        function getWorkerTotals(workerId) {
+            let hours = 0, earned = 0, advance = 0, presentDays = 0;
+            records.forEach(r => {
+                if (r.workerId !== workerId) return;
+                const h = parseFloat(r.hours) || 0;
+                const amt = parseFloat(r.amount) || 0;
+                const adv = parseFloat(r.advance) || 0;
+                hours += h;
+                earned += amt;
+                advance += adv;
+                if (r.status !== 'ABSENT' && (h > 0 || amt > 0 || r.status === 'P8' || r.status === 'P12' || r.status === 'HALF')) {
+                    presentDays++;
+                }
+            });
+            return { hours, earned, advance, balance: earned - advance, presentDays };
+        }
+
+        function renderDirectoryView() {
+            const q = (document.getElementById('search-worker-input').value || '').trim().toLowerCase();
+            document.getElementById('search-clear-btn').classList.toggle('hidden', q.length === 0);
+
+            const today = getTodayISO();
+            let todayPresentCount = 0;
+            records.forEach(r => {
+                if (r.date === today && r.status !== 'ABSENT' && ((parseFloat(r.hours) || 0) > 0 || (parseFloat(r.amount) || 0) > 0)) {
+                    todayPresentCount++;
+                }
+            });
+
+            let totalHoursAll = 0, totalBalanceAll = 0;
+            workers.forEach(w => {
+                const t = getWorkerTotals(w.id);
+                totalHoursAll += t.hours;
+                totalBalanceAll += t.balance;
+            });
+
+            document.getElementById('kpi-val-workers').textContent = String(workers.length);
+            document.getElementById('kpi-val-present').textContent = String(todayPresentCount);
+            document.getElementById('kpi-val-hours').textContent = `${totalHoursAll}h`;
+            document.getElementById('kpi-val-payable').textContent = `₹${totalBalanceAll.toLocaleString('en-IN')}`;
+
+            render7DayPulseStrip();
+
+            const filtered = workers.filter(w => {
+                if (!q) return true;
+                return (
+                    String(w.name || '').toLowerCase().includes(q) ||
+                    String(w.code || '').toLowerCase().includes(q) ||
+                    String(w.mobile || '').toLowerCase().includes(q)
+                );
+            });
+
+            document.getElementById('directory-count-tag').innerHTML =
+                `${filtered.length} / ${workers.length} Workers <span class="bi-hi-inline">(वर्कर)</span>`;
+
+            const grid = document.getElementById('workers-grid');
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="dash-card" style="grid-column:1/-1;text-align:center;padding:28px;">
+                        <div style="font-size:32px;margin-bottom:6px;">🔍</div>
+                        <div style="font-size:15px;font-weight:800;">No matching worker profile</div>
+                        <div style="font-size:12px;color:#64748b;margin-top:2px;">कोई वर्कर प्रोफ़ाइल नहीं मिला — "+ Add Worker" से नया वर्कर जोड़ें।</div>
+                    </div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map((w, idx) => {
+                const t = getWorkerTotals(w.id);
+                return `
+                    <article class="worker-card anim-enter" style="animation-delay:${Math.min(idx * 0.05, 0.3)}s;" onclick="openWorkerProfile('${w.id}')">
+                        <div class="worker-head">
+                            <img src="${getWorkerAvatarSrc(w)}" alt="${escapeText(w.name)}" class="avatar-img">
+                            <div style="flex:1;min-width:0;">
+                                <div class="row-flex" style="gap:6px;">
+                                    <span class="code-badge">${escapeText(w.code)}</span>
+                                    <span style="font-size:12px;font-weight:700;color:#475569;">📱 ${escapeText(w.mobile || '--')}</span>
+                                </div>
+                                <div style="font-size:16px;font-weight:900;color:#0f172a;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                                    ${escapeText(w.name)}
+                                </div>
+                                <div style="font-size:11px;color:#047857;font-weight:700;margin-top:2px;">
+                                    8h: ₹${Number(w.rate8) || 0} • 12h: ₹${Number(w.rate12) || 0} <span class="bi-hi-inline">(दर)</span>
+                                </div>
+                            </div>
+                            <span style="background:#ecfdf5;color:#047857;font-weight:900;font-size:12px;padding:6px 10px;border-radius:10px;">
+                                Open →
+                            </span>
+                        </div>
+
+                        <div class="worker-mini-stats">
+                            <div>
+                                <div style="font-size:10px;color:#64748b;font-weight:700;">Days / Hrs <span class="bi-hi-inline">(दिन/घंटे)</span></div>
+                                <div style="font-size:13.5px;font-weight:900;color:#0f172a;">${t.presentDays}d • ${t.hours}h</div>
+                            </div>
+                            <div>
+                                <div style="font-size:10px;color:#64748b;font-weight:700;">Earned <span class="bi-hi-inline">(कमाई)</span></div>
+                                <div style="font-size:13.5px;font-weight:900;color:#047857;">₹${t.earned.toLocaleString('en-IN')}</div>
+                            </div>
+                            <div>
+                                <div style="font-size:10px;color:#64748b;font-weight:700;">Balance <span class="bi-hi-inline">(बाकी)</span></div>
+                                <div style="font-size:13.5px;font-weight:900;color:#1d4ed8;">₹${t.balance.toLocaleString('en-IN')}</div>
+                            </div>
+                        </div>
+                    </article>`;
+            }).join('');
+        }
+
+        function render7DayPulseStrip() {
+            const strip = document.getElementById('activity-pulse-strip');
+            const days = [];
+            const now = new Date();
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+                const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                const label = d.toLocaleDateString('en-US', { weekday: 'short' });
+                let dayWage = 0, dayHrs = 0;
+                records.forEach(r => {
+                    if (r.date === iso) {
+                        dayWage += parseFloat(r.amount) || 0;
+                        dayHrs += parseFloat(r.hours) || 0;
+                    }
+                });
+                days.push({ iso, label, dayWage, dayHrs });
+            }
+
+            const maxWage = Math.max(1, ...days.map(x => x.dayWage));
+            const total7dWage = days.reduce((acc, x) => acc + x.dayWage, 0);
+            document.getElementById('pulse-total-badge').innerHTML =
+                `7d Wage: ₹${total7dWage.toLocaleString('en-IN')} <span class="bi-hi-inline">(7 दिन वेतन)</span>`;
+
+            strip.innerHTML = days.map(d => {
+                const pct = Math.max(12, Math.round((d.dayWage / maxWage) * 100));
+                return `
+                    <div class="pulse-bar-wrap" title="${d.iso}: ₹${d.dayWage}, ${d.dayHrs}h" onclick="showToast('${d.iso}: ₹${d.dayWage} (${d.dayHrs}h)', '${d.iso} का वेतन: ₹${d.dayWage} (${d.dayHrs} घंटे)', '📊');">
+                        <div class="pulse-bar" style="height:${pct}%;"></div>
+                        <span class="pulse-day">${d.label}</span>
+                    </div>`;
+            }).join('');
+        }
+
+        /* =====================================================================
+           9. WORKER PROFILE MODAL (ADD / EDIT / DELETE / PHOTO UPLOAD)
+           ===================================================================== */
+        function openWorkerModal(existingWorker = null) {
+            document.getElementById('worker-form').reset();
+            if (existingWorker) {
+                document.getElementById('worker-modal-title').innerHTML =
+                    `<span>Edit Worker Profile</span> <span class="bi-hi-inline">(वर्कर प्रोफ़ाइल बदलें)</span>`;
+                document.getElementById('w-edit-id').value = existingWorker.id;
+                document.getElementById('w-code-input').value = existingWorker.code || '';
+                document.getElementById('w-mobile-input').value = existingWorker.mobile || '';
+                document.getElementById('w-name-input').value = existingWorker.name || '';
+                document.getElementById('w-rate8-input').value = existingWorker.rate8 ?? 550;
+                document.getElementById('w-rate12-input').value = existingWorker.rate12 ?? 825;
+                draftPhotoData = existingWorker.photo || '';
+            } else {
+                document.getElementById('worker-modal-title').innerHTML =
+                    `<span>Add Worker Profile</span> <span class="bi-hi-inline">(नया वर्कर प्रोफ़ाइल)</span>`;
+                document.getElementById('w-edit-id').value = '';
+                const nextNum = String(workers.length + 1).padStart(2, '0');
+                document.getElementById('w-code-input').value = `EMP-${nextNum}`;
+                document.getElementById('w-rate8-input').value = '550';
+                document.getElementById('w-rate12-input').value = '825';
+                draftPhotoData = '';
+            }
+            updateModalAvatarPreview();
+            document.getElementById('worker-modal').classList.add('open');
+        }
+
+        function closeWorkerModal() {
+            document.getElementById('worker-modal').classList.remove('open');
+        }
+
+        function updateModalAvatarPreview() {
+            const nameVal = document.getElementById('w-name-input').value || 'W';
+            const codeVal = document.getElementById('w-code-input').value || 'EMP';
+            document.getElementById('w-photo-preview').src = draftPhotoData || makeInitialAvatarDataUrl(nameVal, codeVal);
+        }
+
+        function handlePhotoUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const maxSide = 160;
+                    let w = img.width, h = img.height;
+                    if (w > h && w > maxSide) {
+                        h = Math.round((h * maxSide) / w);
+                        w = maxSide;
+                    } else if (h >= w && h > maxSide) {
+                        w = Math.round((w * maxSide) / h);
+                        h = maxSide;
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    draftPhotoData = canvas.toDataURL('image/jpeg', 0.72);
+                    updateModalAvatarPreview();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearUploadedPhoto() {
+            draftPhotoData = '';
+            document.getElementById('w-photo-file').value = '';
+            updateModalAvatarPreview();
+        }
+
+        function submitWorkerForm(event) {
+            event.preventDefault();
+            const editId = document.getElementById('w-edit-id').value.trim();
+            const code = document.getElementById('w-code-input').value.trim().toUpperCase();
+            const mobile = document.getElementById('w-mobile-input').value.trim();
+            const name = document.getElementById('w-name-input').value.trim();
+            const rate8 = parseFloat(document.getElementById('w-rate8-input').value) || 0;
+            const rate12 = parseFloat(document.getElementById('w-rate12-input').value) || 0;
+
+            if (!code || !name) {
+                showToast('Code and Name required', 'कोड और नाम आवश्यक है', '⚠️');
+                return;
+            }
+
+            const duplicateCode = workers.find(w => w.code.toUpperCase() === code && w.id !== editId);
+            if (duplicateCode) {
+                showToast(`Code ${code} already used`, `कोड ${code} पहले से मौजूद है`, '⚠️');
+                return;
+            }
+
+            pushDataUndo(editId ? `Update ${code}` : `Add ${code}`, editId || null);
+
+            if (editId) {
+                const idx = workers.findIndex(w => w.id === editId);
+                if (idx !== -1) {
+                    workers[idx] = { ...workers[idx], code, mobile, name, rate8, rate12, photo: draftPhotoData };
+                }
+                persistState();
+                closeWorkerModal();
+                openWorkerProfile(editId, false);
+                showToast(`Updated ${name} (${code})`, `${name} (${code}) अपडेट हुआ`, '✅');
+            } else {
+                const newId = 'w_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                workers.push({ id: newId, code, mobile, name, rate8, rate12, photo: draftPhotoData });
+                persistState();
+                closeWorkerModal();
+                openWorkerProfile(newId, true);
+                showToast(`Added ${name} (${code})`, `${name} (${code}) जोड़ा गया`, '✅');
+            }
+        }
+
+        function editActiveWorker() {
+            const w = workers.find(x => x.id === activeWorkerId);
+            if (w) openWorkerModal(w);
+        }
+
+        function deleteActiveWorker() {
+            const w = workers.find(x => x.id === activeWorkerId);
+            if (!w) return;
+            openConfirmDialog(
+                `Delete worker "${w.name}" (${w.code}) and their entries?`,
+                `क्या आप "${w.name}" (${w.code}) और उनकी एंट्री हटाना चाहते हैं?`,
+                () => {
+                    pushDataUndo(`Delete ${w.code}`, null);
+                    workers = workers.filter(x => x.id !== w.id);
+                    records = records.filter(r => r.workerId !== w.id);
+                    persistState();
+                    showDirectoryView(true);
+                    showToast(`Deleted ${w.name} — Undo available`, `${w.name} हटाया गया — Undo उपलब्ध है`, '🗑️');
+                }
+            );
+        }
+
+        /* =====================================================================
+           10. SINGLE WORKER PROFILE, DRAFT PRESETS, ADVANCE & LEDGER
+           ===================================================================== */
+        function openWorkerProfile(workerId, animate = true) {
+            const w = workers.find(x => x.id === workerId);
+            if (!w) {
+                showDirectoryView();
+                return;
+            }
+            activeWorkerId = workerId;
+            document.getElementById('view-directory').classList.add('hidden');
+            const detailView = document.getElementById('view-worker-detail');
+            detailView.classList.remove('hidden');
+            if (animate) {
+                detailView.classList.remove('anim-enter');
+                void detailView.offsetWidth;
+                detailView.classList.add('anim-enter');
+            }
+
+            const dateEl = document.getElementById('entry-date-input');
+            if (!dateEl.value) dateEl.value = getTodayISO();
+
+            const monthEl = document.getElementById('worker-month-filter');
+            if (!monthEl.value) monthEl.value = getTodayISO().slice(0, 7);
+
+            loadFormForSelectedDate();
+            renderWorkerDetailView(false);
+            refreshUndoBadges();
+        }
+
+        function setEntryDateToToday() {
+            pushDraftUndo('Set Date to Today');
+            document.getElementById('entry-date-input').value = getTodayISO();
+            loadFormForSelectedDate();
+            renderWorkerDetailView();
+        }
+
+        function onDatePickerChange() {
+            pushDraftUndo('Change Entry Date');
+            loadFormForSelectedDate();
+            refreshWhatsAppComposer(true);
+        }
+
+        function loadFormForSelectedDate() {
+            const w = workers.find(x => x.id === activeWorkerId);
+            if (!w) return;
+            const dateVal = document.getElementById('entry-date-input').value || getTodayISO();
+            const existing = records.find(r => r.workerId === activeWorkerId && r.date === dateVal);
+
+            if (existing) {
+                document.getElementById('entry-date-input').dataset.draftPreset = existing.status || 'P8';
+                document.getElementById('entry-hours-input').value = existing.hours ?? 8;
+                document.getElementById('entry-amount-input').value = existing.amount ?? 0;
+                document.getElementById('entry-advance-input').value = existing.advance ?? 0;
+                document.getElementById('entry-note-input').value = existing.note || '';
+                highlightPresetButton(existing.status || 'P8');
+            } else {
+                const r8 = parseFloat(w.rate8) || 0;
+                document.getElementById('entry-date-input').dataset.draftPreset = 'P8';
+                document.getElementById('entry-hours-input').value = '8';
+                document.getElementById('entry-amount-input').value = String(r8);
+                document.getElementById('entry-advance-input').value = '';
+                document.getElementById('entry-note-input').value = '8h Shift';
+                highlightPresetButton('P8');
+            }
+            typingSnapSaved = false;
+            updateDraftBanner();
+        }
+
+        function highlightPresetButton(presetCode) {
+            ['P8', 'P12', 'HALF', 'ABSENT'].forEach(code => {
+                const btn = document.getElementById(`preset-btn-${code}`);
+                if (!btn) return;
+                btn.classList.remove('preset-active-P8', 'preset-active-P12', 'preset-active-HALF', 'preset-active-ABSENT');
+                if (code === presetCode) {
+                    btn.classList.add(`preset-active-${code}`);
+                }
+            });
+        }
+
+        function applyDraftPreset(presetCode, btnEl) {
+            const w = workers.find(x => x.id === activeWorkerId);
+            if (!w) return;
+            triggerPulse(btnEl);
+            pushDraftUndo(`Select ${presetCode}`);
+
+            const r8 = parseFloat(w.rate8) || 0;
+            const r12 = parseFloat(w.rate12) || (r8 * 1.5);
+            document.getElementById('entry-date-input').dataset.draftPreset = presetCode;
+
+            if (presetCode === 'P8') {
+                document.getElementById('entry-hours-input').value = '8';
+                document.getElementById('entry-amount-input').value = String(r8);
+                document.getElementById('entry-note-input').value = 'Present (8h)';
+            } else if (presetCode === 'P12') {
+                document.getElementById('entry-hours-input').value = '12';
+                document.getElementById('entry-amount-input').value = String(r12);
+                document.getElementById('entry-note-input').value = '12h Shift / OT';
+            } else if (presetCode === 'HALF') {
+                document.getElementById('entry-hours-input').value = '4';
+                document.getElementById('entry-amount-input').value = String(Math.round(r8 / 2));
+                document.getElementById('entry-note-input').value = 'Half Day (4h)';
+            } else if (presetCode === 'ABSENT') {
+                document.getElementById('entry-hours-input').value = '0';
+                document.getElementById('entry-amount-input').value = '0';
+                document.getElementById('entry-note-input').value = 'Absent';
+            }
+
+            highlightPresetButton(presetCode);
+            updateDraftBanner();
+            refreshWhatsAppComposer(true);
+        }
+
+        function handleManualHoursChange() {
+            const w = workers.find(x => x.id === activeWorkerId);
+            if (!w) return;
+            const hrs = parseFloat(document.getElementById('entry-hours-input').value) || 0;
+            const r8 = parseFloat(w.rate8) || 0;
+            const r12 = parseFloat(w.rate12) || 0;
+
+            let suggestedAmt = 0;
+            if (hrs === 8 && r8 > 0) suggestedAmt = r8;
+            else if (hrs === 12 && r12 > 0) suggestedAmt = r12;
+            else if (r8 > 0) suggestedAmt = Math.round((hrs / 8) * r8);
+
+            document.getElementById('entry-amount-input').value = String(suggestedAmt);
+            updateDraftBanner();
+            refreshWhatsAppComposer(true);
+        }
+
+        function handleManualMetaChange() {
+            updateDraftBanner();
+            refreshWhatsAppComposer(true);
+        }
+
+        function updateDraftBanner() {
+            const hrs = parseFloat(document.getElementById('entry-hours-input').value) || 0;
+            const amt = parseFloat(document.getElementById('entry-amount-input').value) || 0;
+            const adv = parseFloat(document.getElementById('entry-advance-input').value) || 0;
+            const net = amt - adv;
+            document.getElementById('draft-summary-text').textContent =
+                `Draft: ${hrs}h • Wage ₹${amt} • Advance ₹${adv} • Net ₹${net}`;
+        }
+
+        function saveDraftEntry(btnEl) {
+            const w = workers.find(x => x.id === activeWorkerId);
+            if (!w) return;
+            triggerPulse(btnEl);
+
+            const dateVal = document.getElementById('entry-date-input').value || getTodayISO();
+            const status = document.getElementById('entry-date-input').dataset.draftPreset || 'P8';
+            const hours = parseFloat(document.getElementById('entry-hours-input').value) || 0;
+            const amount = parseFloat(document.getElementById('entry-amount-input').value) || 0;
+            const advance = parseFloat(document.getElementById('entry-advance-input').value) || 0;
+            const note = document.getElementById('entry-note-input').value.trim();
+
+            pushDataUndo(`Save ${dateVal}`, activeWorkerId);
+
+            const existingIdx = records.findIndex(r => r.workerId === activeWorkerId && r.date === dateVal);
+            const payload = {
+                id: existingIdx !== -1 ? records[existingIdx].id : ('rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+                workerId: activeWorkerId,
+                date: dateVal,
+                status,
+                hours,
+                amount,
+                advance,
+                note,
+                updatedAt: Date.now()
+            };
+
+            if (existingIdx !== -1) records[existingIdx] = payload;
+            else records.push(payload);
+
+            persistState();
+            renderWorkerDetailView(true);
+            refreshWhatsAppComposer(false);
+            showToast(`Saved ${dateVal} for ${w.name}`, `${w.name} की ${dateVal} एंट्री सेव हुई`, '💾');
+        }
+
+        function removeDraftAdvanceWithUndo() {
+            if (!activeWorkerId) return;
+            pushDraftUndo('Remove Advance / एडवांस हटाना');
+            document.getElementById('entry-advance-input').value = '';
+            updateDraftBanner();
+            refreshWhatsAppComposer(true);
+            refreshUndoBadges();
+            showToast('Advance cleared in draft', 'ड्राफ्ट से एडवांस हटाया गया', '↩️');
+        }
+
+        function clearEntryAdvanceById(recId) {
+            openConfirmDialog(
+                'Remove/reset advance (₹) for this entry?',
+                'क्या आप इस एंट्री का एडवांस (₹) हटाना/शून्य करना चाहते हैं?',
+                () => {
+                    pushDataUndo('Remove Entry Advance / एंट्री का एडवांस हटाना', activeWorkerId);
+                    const idx = records.findIndex(r => r.id === recId);
+                    if (idx !== -1) {
+                        records[idx] = { ...records[idx], advance: 0 };
+                        persistState();
+                        renderWorkerDetailView();
+                        showToast('Advance removed — Undo available', 'एडवांस हटाया गया — Undo उपलब्ध है', '✅');
+                    }
+                }
+            );
+        }
+
+        function deleteLedgerRecord(recId) {
+            openConfirmDialog(
+                'Delete this date entry?',
+                'क्या आप इस तारीख़ की एंट्री हटाना चाहते हैं?',
+                () => {
+                    pushDataUndo('Delete Entry', activeWorkerId);
+                    records = records.filter(r => r.id !== recId);
+                    persistState();
+                    renderWorkerDetailView();
+                    showToast('Entry deleted — Undo available', 'एंट्री हटाई गई — Undo उपलब्ध है', '🗑️');
+                }
+            );
+        }
+
+        function loadRecordIntoDraft(recId) {
+            const rec = records.find(r => r.id === recId);
+            if (!rec) return;
+            pushDraftUndo(`Edit ${rec.date}`);
+            document.getElementById('entry-date-input').value = rec.date;
+            document.getElementById('entry-date-input').dataset.draftPreset = rec.status || 'P8';
+            document.getElementById('entry-hours-input').value = String(rec.hours ?? 0);
+            document.getElementById('entry-amount-input').value = String(rec.amount ?? 0);
+            document.getElementById('entry-advance-input').value = String(rec.advance ?? 0);
+            document.getElementById('entry-note-input').value = rec.note || '';
+            highlightPresetButton(rec.status || 'P8');
+            updateDraftBanner();
+            refreshWhatsAppComposer(false);
+            window.scrollTo({ top: 180, behavior: 'smooth' });
+        }
+
+        function selectCurrentMonthFilter() {
+            document.getElementById('worker-month-filter').value = getTodayISO().slice(0, 7);
+            renderWorkerDetailView();
+        }
+
+        function clearMonthFilter() {
+            document.getElementById('worker-month-filter').value = '';
+            renderWorkerDetailView();
+        }
+
+        function getFilteredWorkerRecords() {
+            const monthVal = document.getElementById('worker-month-filter').value;
+            return records
+                .filter(r => r.workerId === activeWorkerId && (!monthVal || String(r.date || '').startsWith(monthVal)))
+                .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        }
+
+        function renderWorkerDetailView(pulseBanner = false) {
+            const w = workers.find(x => x.id === activeWorkerId);
+            if (!w) return;
+
+            const banner = document.getElementById('worker-profile-banner');
+            banner.innerHTML = `
+                <div class="space-between">
+                    <div class="row-flex" style="gap:12px;">
+                        <img src="${getWorkerAvatarSrc(w)}" alt="${escapeText(w.name)}" class="avatar-img" style="width:62px;height:62px;">
+                        <div>
+                            <div class="row-flex" style="gap:8px;">
+                                <span class="code-badge">${escapeText(w.code)}</span>
+                                <span style="font-size:12.5px;color:#a7f3d0;font-weight:700;">📱 ${escapeText(w.mobile || 'No Mobile')}</span>
+                            </div>
+                            <h2 style="margin:4px 0 2px;font-size:20px;font-weight:900;color:#ffffff;">${escapeText(w.name)}</h2>
+                            <div style="font-size:12px;color:#cbd5e1;">
+                                8h Rate: <strong>₹${Number(w.rate8) || 0}</strong> • 12h Rate: <strong>₹${Number(w.rate12) || 0}</strong> <span class="bi-hi-inline" style="color:#94a3b8;">(निर्धारित वेतन दर)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            if (pulseBanner) triggerPulse(banner);
+
+            const list = getFilteredWorkerRecords();
+            let pCount = 0, aCount = 0, hrsSum = 0, earnSum = 0, advSum = 0;
+
+            list.forEach(r => {
+                const h = parseFloat(r.hours) || 0;
+                const amt = parseFloat(r.amount) || 0;
+                const adv = parseFloat(r.advance) || 0;
+                hrsSum += h;
+                earnSum += amt;
+                advSum += adv;
+                if (r.status === 'ABSENT' || (h === 0 && amt === 0)) aCount++;
+                else pCount++;
+            });
+
+            const netDue = earnSum - advSum;
+            const mFilterVal = document.getElementById('worker-month-filter').value || 'All Dates (सभी तारीख़)';
+            const summaryStrip = document.getElementById('monthly-summary-strip');
+            if (summaryStrip) {
+                summaryStrip.innerHTML =
+                    `Period: <strong>${escapeText(mFilterVal)}</strong> • Days Present: <strong>${pCount}</strong> • Hours: <strong>${hrsSum}h</strong> • Earned: <strong>₹${earnSum.toLocaleString('en-IN')}</strong> • Advance: <strong>₹${advSum.toLocaleString('en-IN')}</strong> • Net Due: <strong>₹${netDue.toLocaleString('en-IN')}</strong>`;
+            }
+
+            document.getElementById('w-kpi-att').textContent = `${pCount} P / ${aCount} A`;
+            document.getElementById('w-kpi-hrs').textContent = `${hrsSum}h`;
+            document.getElementById('w-kpi-earn-adv').textContent = `₹${earnSum.toLocaleString('en-IN')} / ₹${advSum.toLocaleString('en-IN')}`;
+            document.getElementById('w-kpi-net').textContent = `₹${netDue.toLocaleString('en-IN')}`;
+
+            renderLedgerRows(list);
+            refreshWhatsAppComposer(true);
+            refreshUndoBadges();
+        }
+
+        function statusChipHtml(code, hours, amount) {
+            if (code === 'ABSENT' || ((parseFloat(hours) || 0) === 0 && (parseFloat(amount) || 0) === 0)) {
+                return `<span class="status-chip" style="background:#ffe4e6;color:#be123c;">Absent / अनुपस्थित</span>`;
+            }
+            if (code === 'P12' || (parseFloat(hours) || 0) >= 12) {
+                return `<span class="status-chip" style="background:#dbeafe;color:#1d4ed8;">12h Shift / 12 घं.</span>`;
+            }
+            if (code === 'HALF') {
+                return `<span class="status-chip" style="background:#fef3c7;color:#b45309;">Half Day / आधा दिन</span>`;
+            }
+            return `<span class="status-chip" style="background:#d1fae5;color:#047857;">Present / हाज़िर</span>`;
+        }
+
+        function renderLedgerRows(list) {
+            const tbody = document.getElementById('worker-ledger-tbody');
+            document.getElementById('ledger-row-badge').innerHTML =
+                `${list.length} Entries <span class="bi-hi-inline">(एंट्री)</span>`;
+
+            if (list.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="8" style="text-align:center;padding:24px;color:#64748b;">
+                            No attendance records in this period. <span class="bi-hi-inline">(इस अवधि में कोई हाज़िरी एंट्री नहीं है।)</span>
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            tbody.innerHTML = list.map(r => {
+                const h = parseFloat(r.hours) || 0;
+                const amt = parseFloat(r.amount) || 0;
+                const adv = parseFloat(r.advance) || 0;
+                const balance = amt - adv;
+                return `
+                    <tr>
+                        <td style="font-weight:800;white-space:nowrap;">${escapeText(r.date)}</td>
+                        <td>${statusChipHtml(r.status, h, amt)}</td>
+                        <td class="num-right" style="font-weight:800;">${h}h</td>
+                        <td class="num-right" style="font-weight:800;color:#047857;">₹${amt.toLocaleString('en-IN')}</td>
+                        <td class="num-right" style="font-weight:800;color:#b45309;">
+                            ₹${adv.toLocaleString('en-IN')}
+                            ${adv > 0 ? `<button type="button" style="margin-left:4px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;padding:1px 5px;font-size:10px;font-weight:800;cursor:pointer;" title="Remove advance" onclick="clearEntryAdvanceById('${r.id}')">✕</button>` : ''}
+                        </td>
+                        <td class="num-right" style="font-weight:900;color:#1e3a8a;background:#eff6ff;">₹${balance.toLocaleString('en-IN')}</td>
+                        <td style="color:#475569;max-width:160px;overflow:hidden;text-overflow:ellipsis;">${escapeText(r.note || '-')}</td>
+                        <td class="num-right no-print" style="white-space:nowrap;">
+                            <button type="button" style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;border-radius:8px;padding:4px 8px;font-size:11px;font-weight:800;cursor:pointer;" onclick="loadRecordIntoDraft('${r.id}')">Edit</button>
+                            <button type="button" style="background:#ffe4e6;color:#be123c;border:1px solid #fecdd3;border-radius:8px;padding:4px 8px;font-size:11px;font-weight:800;cursor:pointer;" onclick="deleteLedgerRecord('${r.id}')">Del</button>
+                        </td>
+                    </tr>`;
+            }).join('');
+        }
+
+        /* =====================================================================
+           11. WHATSAPP MESSAGE BUILDER, PDF STATEMENT & BACKUP / EXPORT
+           ===================================================================== */
+        function buildWhatsAppMessageText() {
+            const w = workers.find(x => x.id === activeWorkerId);
+            if (!w) return '';
+            const dateVal = document.getElementById('entry-date-input').value || getTodayISO();
+            const statusCode = document.getElementById('entry-date-input').dataset.draftPreset || 'P8';
+            const hrs = parseFloat(document.getElementById('entry-hours-input').value) || 0;
+            const amt = parseFloat(document.getElementById('entry-amount-input').value) || 0;
+            const adv = parseFloat(document.getElementById('entry-advance-input').value) || 0;
+            const note = document.getElementById('entry-note-input').value.trim();
+
+            const statusLabels = {
+                P8: 'Present (8h) / हाज़िर',
+                P12: '12h Shift / OT / 12 घंटा',
+                HALF: 'Half Day (4h) / आधा दिन',
+                ABSENT: 'Absent / अनुपस्थित'
+            };
+
+            const list = getFilteredWorkerRecords();
+            let totalEarn = 0, totalAdv = 0, totalHrs = 0;
+            list.forEach(r => {
+                totalHrs += parseFloat(r.hours) || 0;
+                totalEarn += parseFloat(r.amount) || 0;
+                totalAdv += parseFloat(r.advance) || 0;
+            });
+            const totalNet = totalEarn - totalAdv;
+
+            return [
+                `*Attendance & Wage Slip (हाज़िरी व वेतन पर्ची)*`,
+                `Worker: *${w.name}* (${w.code})`,
+                `Date (तारीख़): *${dateVal}*`,
+                `Status: *${statusLabels[statusCode] || statusCode}*`,
+                `Hours (घंटे): *${hrs}h* | Day Wage: *₹${amt}*`,
+                `Day Advance (एडवांस): *₹${adv}* | Day Net: *₹${amt - adv}*`,
+                note ? `Note: ${note}` : '',
+                `---`,
+                `Period Total: *${totalHrs}h* | Earned: *₹${totalEarn}* | Adv: *₹${totalAdv}* | *Balance Due: ₹${totalNet}*`
+            ].filter(Boolean).join('\n');
+        }
+
+        function refreshWhatsAppComposer(keepCustomIfEdited = true) {
+            const w = workers.find(x => x.id === activeWorkerId);
+            if (!w) return;
+            const labelEl = document.getElementById('wa-target-phone-label');
+            const digits = String(w.mobile || '').replace(/\D/g, '');
+            labelEl.innerHTML = digits
+                ? `Target Mobile: <strong>+${digits.length === 10 ? '91' + digits : digits}</strong> <span class="bi-hi-inline">(मोबाइल नंबर)</span>`
+                : `Target Mobile: <strong>Not set (opens WhatsApp contact picker)</strong> <span class="bi-hi-inline">(नंबर दर्ज नहीं)</span>`;
+
+            const ta = document.getElementById('wa-message-textarea');
+            if (!keepCustomIfEdited || !ta.dataset.userEdited) {
+                ta.value = buildWhatsAppMessageText();
+            }
+        }
+
+        function openWhatsAppWithMessage(btnEl) {
+            const w = workers.find(x => x.id === activeWorkerId);
+            if (!w) return;
+            triggerPulse(btnEl);
+            const msg = document.getElementById('wa-message-textarea').value.trim() || buildWhatsAppMessageText();
+            let digits = String(w.mobile || '').replace(/\D/g, '');
+            if (digits.length === 10) digits = '91' + digits;
+            const url = digits
+                ? `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`
+                : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+            window.open(url, '_blank', 'noopener,noreferrer');
+            showToast('Opening WhatsApp...', 'WhatsApp खुल रहा है...', '📲');
+        }
+
+        function copySummaryText(text, enDone, hiDone) {
+            if (!text) return;
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            temp.setAttribute('readonly', '');
+            temp.style.position = 'fixed';
+            temp.style.opacity = '0';
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                showToast(enDone, hiDone, '📋');
+            } catch (err) {
+                showToast('Copy failed', 'कॉपी नहीं हो सका', '⚠️');
+            }
+            document.body.removeChild(temp);
+        }
+
+        function printMonthlyStatementPDF() {
+            if (!activeWorkerId) return;
+            const mVal = document.getElementById('worker-month-filter').value || 'All Dates';
+            showToast(`Preparing PDF for ${mVal}...`, `${mVal} की PDF रिपोर्ट तैयार हो रही है`, '📄');
+            setTimeout(() => {
+                try {
+                    window.print();
+                } catch (err) {
+                    showToast('Use browser Print > Save as PDF', 'ब्राउज़र के Print से Save as PDF चुनें', 'ℹ️');
+                }
+            }, 200);
+        }
+
+        function triggerFileDownload(filename, mimeType, content) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function exportFullBackup() {
+            const payload = {
+                app: 'WorkerAttendanceWageRegister',
+                exportedAt: new Date().toISOString(),
+                workers,
+                records
+            };
+            triggerFileDownload(`worker-register-backup-${getTodayISO()}.json`, 'application/json', JSON.stringify(payload, null, 2));
+            showToast('Full backup downloaded', 'पूरा बैकअप डाउनलोड हो गया', '📥');
+        }
+
+        function exportWorkerJSON() {
+            const w = workers.find(x => x.id === activeWorkerId);
+            if (!w) return;
+            const wRecs = records.filter(r => r.workerId === w.id);
+            triggerFileDownload(
+                `${w.code || w.id}-backup-${getTodayISO()}.json`,
+                'application/json',
+                JSON.stringify({ worker: w, records: wRecs }, null, 2)
+            );
+            showToast(`Saved backup for ${w.code}`, `${w.code} का बैकअप सेव हुआ`, '💾');
+        }
+
+        function exportWorkerCSV() {
+            const w = workers.find(x => x.id === activeWorkerId);
+            if (!w) return;
+            const list = getFilteredWorkerRecords();
+            const rows = [['Code', 'Name', 'Mobile', 'Date', 'Status', 'Hours', 'Wage', 'Advance', 'Balance', 'Note']];
+            list.forEach(r => {
+                const h = parseFloat(r.hours) || 0;
+                const amt = parseFloat(r.amount) || 0;
+                const adv = parseFloat(r.advance) || 0;
+                rows.push([w.code, w.name, w.mobile || '', r.date, r.status, h, amt, adv, amt - adv, r.note || '']);
+            });
+            const csv = rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+            triggerFileDownload(`${w.code || w.id}-ledger-${getTodayISO()}.csv`, 'text/csv;charset=utf-8;', csv);
+            showToast(`CSV exported for ${w.code}`, `${w.code} की CSV फ़ाइल डाउनलोड हुई`, '📊');
+        }
+
+        function importBackupFile(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    pushDataUndo('Restore Backup File', activeWorkerId);
+
+                    if (Array.isArray(parsed.workers) && Array.isArray(parsed.records)) {
+                        workers = parsed.workers;
+                        records = parsed.records;
+                    } else if (parsed.worker && Array.isArray(parsed.records)) {
+                        const idx = workers.findIndex(w => w.id === parsed.worker.id || w.code === parsed.worker.code);
+                        if (idx !== -1) workers[idx] = parsed.worker;
+                        else workers.push(parsed.worker);
+                        const otherRecs = records.filter(r => r.workerId !== parsed.worker.id);
+                        records = otherRecs.concat(parsed.records);
+                    } else {
+                        throw new Error('Invalid backup format');
+                    }
+
+                    persistState();
+                    if (activeWorkerId && workers.some(w => w.id === activeWorkerId)) {
+                        openWorkerProfile(activeWorkerId, false);
+                    } else {
+                        renderDirectoryView();
+                    }
+                    showToast('Backup restored — Undo available', 'बैकअप लोड हुआ — Undo उपलब्ध है', '📂');
+                } catch (err) {
+                    showToast('Invalid backup JSON file', 'अमान्य बैकअप फ़ाइल', '⚠️');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function clearAllRecordsWithUndo() {
+            openConfirmDialog(
+                'Clear all attendance records across all workers?',
+                'क्या आप सभी वर्करों की हाज़िरी एंट्री साफ़ करना चाहते हैं?',
+                () => {
+                    pushDataUndo('Clear All Records', activeWorkerId);
+                    records = [];
+                    persistState();
+                    if (activeWorkerId) renderWorkerDetailView();
+                    else renderDirectoryView();
+                    showToast('All entries cleared — Undo available', 'सभी एंट्री साफ़ हुई — Undo उपलब्ध है', '🧹');
+                }
+            );
+        }
+
+        /* =====================================================================
+           12. IN-APP CONFIRM DIALOG & KEYBOARD SHORTCUTS
+           ===================================================================== */
+        function openConfirmDialog(enMsg, hiMsg, onOk) {
+            document.getElementById('confirm-msg-en').textContent = enMsg;
+            document.getElementById('confirm-msg-hi').textContent = hiMsg;
+            confirmCallback = onOk;
+            document.getElementById('confirm-modal').classList.add('open');
+        }
+
+        function closeConfirmDialog() {
+            confirmCallback = null;
+            document.getElementById('confirm-modal').classList.remove('open');
+        }
+
+        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+            const fn = confirmCallback;
+            closeConfirmDialog();
+            if (typeof fn === 'function') fn();
+        });
+
+        document.getElementById('wa-message-textarea').addEventListener('input', function () {
+            this.dataset.userEdited = '1';
+        });
+
+        document.getElementById('w-name-input').addEventListener('input', updateModalAvatarPreview);
+        document.getElementById('w-code-input').addEventListener('input', updateModalAvatarPreview);
+
+        document.addEventListener('keydown', e => {
+            if (e.altKey && (e.key === 'z' || e.key === 'Z')) {
+                e.preventDefault();
+                handleUndoClick(document.getElementById('header-undo-btn'));
+            }
+        });
+
+        /* =====================================================================
+           13. BOOTSTRAP INITIALIZATION
+           ===================================================================== */
+        attachGlobalRippleEffect();
+        try {
+            trackedSystemDate = getTodayISO();
+            loadState();
+            renderDirectoryView();
+            refreshUndoBadges();
+            checkMidnightRollover();
+            setInterval(checkMidnightRollover, 5000);
+        } catch (err) {
+            seedSampleWorkers();
+            renderDirectoryView();
+            refreshUndoBadges();
+            checkMidnightRollover();
+            setInterval(checkMidnightRollover, 5000);
+        }
+    </script>
+</body>
+</html>
