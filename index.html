@@ -3,10 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Worker Attendance & Wage Register Dashboard</title>
     <meta name="theme-color" content="#10b981">
-<meta name="mobile-web-app-capable" content="yes">
-<link rel="manifest" href="./manifest.json"> 
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Worker Register">
+    <link id="pwa-manifest-link" rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%2310b981'/%3E%3Cpath d='M108 30L50 108h40l-4 54 58-78h-40l4-54z' fill='%23ffffff'/%3E%3C/svg%3E">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%2310b981'/%3E%3Cpath d='M108 30L50 108h40l-4 54 58-78h-40l4-54z' fill='%23ffffff'/%3E%3C/svg%3E">
+    <title>Worker Attendance & Wage Register Dashboard</title>
     <style>
         /* =====================================================================
            1. DESIGN TOKENS & ANIMATED DASHBOARD THEME (ZERO EXTERNAL DEPS)
@@ -930,7 +935,7 @@
                     <div id="kpi-val-workers" class="kpi-value">0</div>
                 </div>
 
-                <div id="kpi-card-present" class="kpi-tile kpi-live-fluctuate" style="animation-delay:0.4s;" onclick="triggerPulse(this); showToast('Today\'s Present Workers', 'आज हाज़िर वर्कर की संख्या', '✅');">
+                <div id="kpi-card-present" class="kpi-tile kpi-live-fluctuate" style="animation-delay:0.4s;" onclick="triggerPulse(this); showToast('Today's Present Workers', 'आज हाज़िर वर्कर की संख्या', '✅');">
                     <div class="kpi-top">
                         <span class="bi-label">
                             <span class="bi-en" style="font-size:12px;">Today Present</span>
@@ -994,6 +999,13 @@
                         <span id="directory-count-tag" style="background:#e0f2fe;color:#0369a1;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;">
                             0 Workers <span class="bi-hi-inline">(वर्कर)</span>
                         </span>
+                        <button type="button" class="anim-btn" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:6px 10px;font-size:11.5px;" onclick="markAllTodayPresent8h(this)">
+                            <span>⚡</span>
+                            <span class="bi-label">
+                                <span class="bi-en">All Present (8h)</span>
+                                <span class="bi-hi">सब हाज़िर (8घं.)</span>
+                            </span>
+                        </button>
                         <button type="button" class="anim-btn" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;padding:6px 10px;font-size:11.5px;" onclick="triggerPulse(this); clearAllRecordsWithUndo();">
                             <span class="bi-label">
                                 <span class="bi-en">Clear All</span>
@@ -1522,6 +1534,60 @@
         let typingSnapSaved = false;
         let confirmCallback = null;
         let trackedSystemDate = getTodayISO();
+
+        function attachInlinePWAManifest() {
+            try {
+                const iconSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%2310b981'/%3E%3Cpath d='M108 30L50 108h40l-4 54 58-78h-40l4-54z' fill='%23ffffff'/%3E%3C/svg%3E";
+                const manifestObj = {
+                    name: "Worker Attendance & Wage Register",
+                    short_name: "Worker Register",
+                    start_url: "./",
+                    scope: "./",
+                    display: "standalone",
+                    background_color: "#070e1a",
+                    theme_color: "#10b981",
+                    icons: [
+                        { src: iconSvg, sizes: "192x192", type: "image/svg+xml", purpose: "any" },
+                        { src: iconSvg, sizes: "512x512", type: "image/svg+xml", purpose: "any" }
+                    ]
+                };
+                const blobUrl = URL.createObjectURL(new Blob([JSON.stringify(manifestObj)], { type: 'application/json' }));
+                const linkEl = document.getElementById('pwa-manifest-link');
+                if (linkEl && window.location.protocol === 'blob:') {
+                    linkEl.href = blobUrl;
+                }
+            } catch (_) {}
+        }
+
+        function markAllTodayPresent8h(btnEl) {
+            triggerPulse(btnEl);
+            if (!workers.length) {
+                showToast('Add workers first', 'पहले वर्कर जोड़ें', '⚠️');
+                return;
+            }
+            const today = getTodayISO();
+            pushDataUndo(`Quick All Present 8h (${today})`);
+            workers.forEach(w => {
+                const r8 = parseFloat(w.rate8) || 0;
+                const existingIdx = records.findIndex(r => r.workerId === w.id && r.date === today);
+                const payload = {
+                    id: existingIdx !== -1 ? records[existingIdx].id : ('rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+                    workerId: w.id,
+                    date: today,
+                    status: 'P8',
+                    hours: 8,
+                    amount: r8,
+                    advance: existingIdx !== -1 ? (parseFloat(records[existingIdx].advance) || 0) : 0,
+                    note: 'Quick All Present (8h)',
+                    updatedAt: Date.now()
+                };
+                if (existingIdx !== -1) records[existingIdx] = payload;
+                else records.push(payload);
+            });
+            persistState();
+            renderDirectoryView();
+            showToast(`Marked ${workers.length} workers Present (8h)`, `${workers.length} वर्कर की 8h हाज़िरी सेव हुई`, '⚡');
+        }
 
         function getTodayISO() {
             const now = new Date();
@@ -2759,6 +2825,7 @@
         /* =====================================================================
            13. BOOTSTRAP INITIALIZATION
            ===================================================================== */
+        attachInlinePWAManifest();
         attachGlobalRippleEffect();
         try {
             trackedSystemDate = getTodayISO();
@@ -2776,11 +2843,9 @@
         }
     </script>
     <script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  }
-</script>
-
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+    </script>
 </body>
-    
 </html>
